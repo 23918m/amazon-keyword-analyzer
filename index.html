@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="app.js"></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="app.js"></script></head>
 <body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><button class="light" id="openImport">导入数据</button></div></header>
 <main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p></div><button id="settings" class="outline">分析设置</button></section>
+<section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
 <div class="panels"><section class="panel"><div class="paneltitle"><h2>广告花费分布</h2><span>前 5 个搜索词</span></div><div id="bars"></div></section><section class="panel"><div class="paneltitle"><h2>投放诊断</h2><span id="criteria"></span></div><div id="actions"></div></section></div>
 <section class="detail"><div class="detailhead"><h2>关键词明细</h2><button id="export" class="outline">导出 CSV</button></div>
@@ -9,11 +10,11 @@
 <div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="query" aria-label="搜索关键词或中文释义" placeholder="搜索关键词或中文释义"></label><select id="filter" aria-label="筛选结果"></select><select id="sort" aria-label="排序方式"></select></div>
 <div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><div class="pager"><span id="count"></span><div><button class="outline" id="prev" aria-label="上一页">上一页</button> <button class="outline" id="next" aria-label="下一页">下一页</button></div></div></section>
 <p id="message" role="status"></p></main>
-<dialog id="importDialog"><form id="importForm"><div class="modalhead"><h2>导入分析数据</h2><button type="button" class="close" aria-label="关闭">×</button></div><p>选择同一站点、币种和周期的数据。每次导入替换同类型数据，词库和广告报告按搜索词合并。</p>
+<dialog id="importDialog"><form id="importForm"><div class="modalhead"><h2 id="importHeading">导入分析数据</h2><button type="button" class="close" aria-label="关闭">×</button></div><p>导入当前产品的报告。同类数据会被替换。混合报告可添加「产品分组」列，工具只读取当前组的行。请使用同一站点、币种和周期。</p>
 <label>数据类型<select id="kind"><option value="ads">广告搜索词报告</option><option value="library">Listing 关键词库</option></select></label>
 <label>选择文件（XLSX、CSV、TSV）<input type="file" id="file" accept=".xlsx,.csv,.tsv,.txt"></label>
 <label id="sheetLabel" hidden>工作表<select id="sheet"></select></label>
 <label>或从 Excel 粘贴含表头的数据<textarea id="paste" rows="4" placeholder="关键词　点击量　花费　订单数　销售额"></textarea></label>
 <div class="modalfoot"><button type="button" class="textbtn" id="template">下载对应 CSV 模板</button><button class="primary" id="applyImport">导入并分析</button></div><p class="error" role="alert" id="importError"></p></form></dialog>
-<dialog id="settingsDialog"><form id="settingsForm"><div class="modalhead"><h2>分析设置</h2><button type="button" class="close" aria-label="关闭">×</button></div><label>目标 ACOS（%）<input required id="target" type="number" min="0.1" step="0.1"></label><label>无订单搜索词的最低复核点击量<input required id="minClicks" type="number" min="1" step="1"></label><p>达到点击门槛、有花费且零订单的搜索词会进入复核名单。请结合产品相关性判断是否否定。</p><button class="primary">保存设置</button></form></dialog>
+<dialog id="settingsDialog"><form id="settingsForm"><div class="modalhead"><h2 id="settingsHeading">分析设置</h2><button type="button" class="close" aria-label="关闭">×</button></div><label>目标 ACOS（%）<input required id="target" type="number" min="0.1" step="0.1"></label><label>无订单搜索词的最低复核点击量<input required id="minClicks" type="number" min="1" step="1"></label><p>达到点击门槛、有花费且零订单的搜索词会进入复核名单。请结合产品相关性判断是否否定。</p><button class="primary">保存设置</button></form></dialog>
 </body></html>

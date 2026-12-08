@@ -11,6 +11,7 @@ const KeywordAnalysis = (() => {
     place: ['Listing 建议位置','listing位置','listing placement','建议位置'],
     category: ['关键词分类','词类','category'], priority: ['优先级','priority'],
     meaning: ['中文释义','释义','translation'], relevance: ['相关性','relevance'],
+    product: ['产品分组','产品组','product group'],
     currency: ['currency','currency code','货币','币种']
   };
   const numbers = ['clicks','impressions','spend','orders','sales','volume'];
@@ -62,15 +63,22 @@ const KeywordAnalysis = (() => {
     if(result.spend<0) result.spend=names.findIndex(n=>/^(spend|cost|花费|广告花费)(usd|eur|gbp|cad|aud|jpy|cny)$/.test(n));
     return result;
   }
-  function importRows(matrix, kind) {
+  function importRows(matrix, kind, product) {
     const start=matrix.slice(0,30).findIndex(row=>row && columnMap(row).query>=0);
     if(start<0) throw Error('找不到关键词列，请选择含“关键词”或“Customer Search Term”的工作表。');
     const columns=columnMap(matrix[start]);
     if(kind==='ads' && !additive.some(k=>columns[k]>=0)) throw Error('广告报告至少需要点击、展示、花费、订单或销售额中的一列。');
+    const labels = new Set([product?.name, ...(product?.labels || [])].map(header));
+    const grouped = Boolean(product) && columns.product >= 0;
+    let skipped = 0;
     const rows=[], currencies=new Set();
     for(let i=start+1;i<matrix.length;i++) {
       const cells=matrix[i] || [], query=String(cells[columns.query]??'').trim();
       if(!query || /^(总计|合计|grand total|total)$/i.test(query)) continue;
+      if (grouped && !labels.has(header(cells[columns.product]))) {
+        skipped++;
+        continue;
+      }
       const rec={query};
       const currency=String(cells[columns.currency]??'').trim().toUpperCase();
       if(currency) currencies.add(currency);
@@ -81,8 +89,9 @@ const KeywordAnalysis = (() => {
       rows.push(rec);
     }
     if(currencies.size>1) throw Error('报告含多种币种，请按币种拆分后分别分析。');
+    if (!rows.length && skipped) throw Error('文件中找不到「'+product.name+'」的数据，请核对产品分组或切换产品。');
     if(!rows.length) throw Error('所选表只有表头。请填写关键词或选择有数据的工作表。');
-    return {rows,currency:[...currencies][0]||''};
+    return {rows,skipped,currency:[...currencies][0]||''};
   }
   function build(library,ads) {
     const groups=new Map();
