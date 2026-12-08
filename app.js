@@ -74,22 +74,55 @@ function cellValue(r,k){const val=value(r,k);if(['ctr','cvr','acos'].includes(k)
 function setView(v){
   view=v;page=0;
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
+  const inNegatives = v === 'negatives';
+  $('performanceView').hidden = inNegatives;
+  $('negativeView').hidden = !inNegatives;
+  if (inNegatives) {
+    renderNegativeView();
+    return;
+  }
   options($('filter'),[['',v==='ads'?'全部诊断':'全部位置'],...(v==='ads'?diagnoses:[...new Set(items.map(x=>x.place).filter(Boolean))]).map(x=>[x,x])]);
+  if (v==='ads') $('filter').append(new Option('已匹配否词','matchedNegative'), new Option('尚未匹配否词','noNegative'));
   options($('sort'),v==='ads'?[['spend','按花费排序'],['orders','按订单排序'],['acos','按 ACOS 排序'],['clicks','按点击排序']]:[['priority','按优先级排序'],['volume','按搜索量排序'],['orders','按订单排序']]);
   drawTable();
 }
 function drawTable(){
   const cols=view==='ads'?adsCols:libCols,sort=$('sort').value,filter=$('filter').value,q=A.normalize($('query').value);
   const eligible=items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
-  visible=eligible.filter(r=>(!filter || (view==='ads'?classify(r):r.place)===filter) && (!q || A.normalize(r.query+' '+(r.meaning||'')).includes(q)));
+  const rules=view==='ads'?stored(groupKey(product,'negatives'),[]):[];
+  function matchingRules(row) {
+    return rules.filter(rule=>NegativeMatching.matches(row.query,rule.term,rule.type));
+  }
+  visible=eligible.filter(row=>{
+    if (q && !A.normalize(row.query+' '+(row.meaning||'')).includes(q)) return false;
+    if (!filter) return true;
+    if (view==='listing') return row.place===filter;
+    if (filter==='matchedNegative') return matchingRules(row).length>0;
+    if (filter==='noNegative') return matchingRules(row).length===0;
+    return classify(row)===filter;
+  });
   visible.sort((a,b)=>{const av=value(a,sort),bv=value(b,sort);
     if(av==null || bv==null)return av==null ? (bv==null?0:1) : -1;
     return typeof av==='string'?av.localeCompare(bv):bv-av;
   });
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
-  const tr=el('tr');cols.forEach(([,label])=>tr.append(el('th',label)));$('thead').replaceChildren(tr);
-  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});return row;}));
-  if(!visible.length){const row=el('tr'),cell=el('td',eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'),'empty');cell.colSpan=cols.length;row.append(cell);$('tbody').append(row);}
+  const tr=el('tr');cols.forEach(([,label])=>tr.append(el('th',label)));
+  if (view === 'ads') tr.append(el('th','否词'));
+  $('thead').replaceChildren(tr);
+  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});
+    if (view === 'ads') {
+      const cell=el('td'), button=el('button','添加否词','textbtn');
+      button.onclick=()=>openNegative({source:r.query,type:'exact'});
+      for (const rule of matchingRules(r)) {
+        const badge=el('button',(rule.type==='phrase'?'词组':'精准')+' · '+rule.term,'rule-badge');
+        badge.type='button';
+        badge.onclick=()=>openNegative({existing:rule});
+        cell.append(badge);
+      }
+      cell.append(button);row.append(cell);
+    }
+    return row;}));
+  if(!visible.length){const row=el('tr'),cell=el('td',eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'),'empty');cell.colSpan=cols.length+(view==='ads'?1:0);row.append(cell);$('tbody').append(row);}
   $('count').textContent=visible.length+' 个词 · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
 }
 function refresh(){items=A.build(data.library,data.ads);showMetrics();setView(view);}
@@ -99,6 +132,7 @@ function csvFile(name,rows){
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('export').onclick=()=>{
+  if (view === 'negatives') { exportNegatives(); return; }
   const cols=view==='ads'?adsCols:libCols;
   const rows=visible.map(row=>[product.name,...cols.map(([key])=>{
     const val=value(row,key);
@@ -157,7 +191,7 @@ function selectProduct(next) {
   save(prefix+'.selected', next.id);
   data=loadGroup(next);
   prefs=stored(groupKey(next,'settings'),oldPrefs);
-  view=data.ads.length?'ads':'listing';
+  if (view !== 'negatives') view=data.ads.length?'ads':'listing';
   fileVersion++;
   $('applyImport').disabled=false;
   $('importForm').reset();

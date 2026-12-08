@@ -15,3 +15,25 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 .product-button { padding: 8px 16px; border: 1px solid #cbd6d9; border-radius: 7px; background: #fff; color: var(--ink); font-size: 15px; }
 .product-button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
 .product-panel + #metrics { margin-top: 16px; }
+
+.negative-heading,.candidate-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#negativeView h3,.impact h3 { font-size:16px; margin:14px 0 8px; }
+.negative-heading { margin:0 0 10px; }
+#negativeList .textbtn + .textbtn { margin-left:12px; }
+.candidate-row { padding:10px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.candidate-row span { flex:1; color:var(--muted); font-size:14px; }
+.attribute-choices { display:flex; flex-wrap:wrap; gap:6px; }
+.attribute-choices:empty { display:none; }
+.impact { background:#f1f6f5; padding:4px 14px 12px; border-radius:8px; margin-bottom:12px; }
+.impact p { margin:6px 0; }
+#impactOrders { color:#92511f; }
+.impact details { font-size:14px; }
+.impact summary { cursor:pointer; }
+#impactList { max-height:180px; overflow:auto; padding-left:20px; }
+#negativeTerm { width:100%; }
+#negativeDialog { max-height:90vh; overflow:auto; }
+#negativeError:empty { display:none; }
+#message .textbtn { margin-left:8px; }
+@media(max-width:540px) { .candidate-row span { min-width:60%; } .tabbar {gap:14px;} }
+
+.rule-badge { margin-right:8px; padding:3px 7px; border-radius:5px; color:#704a22; background:#f7eddb; font-size:13px; }
