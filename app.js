@@ -62,6 +62,57 @@ function showMetrics(){
 }
 const adsCols=[['query','搜索词'],['impressions','展示'],['clicks','点击'],['spend','花费'],['orders','订单'],['sales','销售额'],['ctr','CTR'],['cvr','CVR'],['acos','ACOS'],['action','投放诊断']];
 const libCols=[['query','关键词'],['meaning','中文释义'],['category','词类'],['priority','优先级'],['volume','搜索量'],['place','Listing 建议位置'],['orders','广告订单'],['listingAction','优化建议']];
+const tableHeaders = {ads: [...adsCols, ['negativeCount','否词']], listing: libCols};
+const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','negativeCount']);
+const sortState = {
+  ads: {key:'spend', direction:'descending'},
+  listing: {key:'priority', direction:'ascending'}
+};
+const textOrder = new Intl.Collator('zh-CN', {numeric:true, sensitivity:'base'});
+
+function nextDirection(key) {
+  const current = sortState[view];
+  if (current.key === key) return current.direction === 'ascending' ? 'descending' : 'ascending';
+  return numericColumns.has(key) ? 'descending' : 'ascending';
+}
+function changeSort(key, direction) {
+  sortState[view] = {key, direction};
+  $('sort').value = key;
+  page = 0;
+  drawTable();
+}
+function buildTableHeader() {
+  const tr = el('tr');
+  for (const [key, label] of tableHeaders[view]) {
+    const th = el('th');
+    th.scope = 'col';
+    const button = el('button', label, 'sort-header');
+    button.type = 'button';
+    button.dataset.column = key;
+    button.onclick = () => changeSort(key, nextDirection(key));
+    const icon = el('span', null, 'sort-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+    th.append(button);
+    tr.append(th);
+  }
+  $('thead').replaceChildren(tr);
+}
+function updateSortIndicators() {
+  const current = sortState[view];
+  for (const button of $('thead').querySelectorAll('button')) {
+    const key = button.dataset.column;
+    const th = button.parentElement;
+    const active = key === current.key;
+    if (active) th.setAttribute('aria-sort', current.direction);
+    else th.removeAttribute('aria-sort');
+    button.lastChild.textContent = active ? (current.direction === 'ascending' ? '↑' : '↓') : '↕';
+    const field = key === 'negativeCount' ? '匹配的否词数量' : button.firstChild.textContent;
+    const action = '按' + field + (nextDirection(key) === 'ascending' ? '升序' : '降序') + '排列';
+    button.title = action;
+    button.setAttribute('aria-label', action);
+  }
+}
 function value(r,k){
   if(k==='action')return classify(r);
   if(k==='listingAction')return A.listingAdvice(r);
@@ -83,15 +134,21 @@ function setView(v){
   }
   options($('filter'),[['',v==='ads'?'全部诊断':'全部位置'],...(v==='ads'?diagnoses:[...new Set(items.map(x=>x.place).filter(Boolean))]).map(x=>[x,x])]);
   if (v==='ads') $('filter').append(new Option('已匹配否词','matchedNegative'), new Option('尚未匹配否词','noNegative'));
-  options($('sort'),v==='ads'?[['spend','按花费排序'],['orders','按订单排序'],['acos','按 ACOS 排序'],['clicks','按点击排序']]:[['priority','按优先级排序'],['volume','按搜索量排序'],['orders','按订单排序']]);
+  options($('sort'),tableHeaders[v].map(([key,label])=>[key,'按'+(key==='negativeCount'?'否词数量':label)+'排序']));
+  $('sort').value=sortState[v].key;
+  buildTableHeader();
   drawTable();
 }
 function drawTable(){
-  const cols=view==='ads'?adsCols:libCols,sort=$('sort').value,filter=$('filter').value,q=A.normalize($('query').value);
+  const cols=view==='ads'?adsCols:libCols,filter=$('filter').value,q=A.normalize($('query').value);
   const eligible=items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
   const rules=view==='ads'?stored(groupKey(product,'negatives'),[]):[];
+  const matchCache = new Map();
   function matchingRules(row) {
-    return rules.filter(rule=>NegativeMatching.matches(row.query,rule.term,rule.type));
+    if (!matchCache.has(row)) {
+      matchCache.set(row,rules.filter(rule=>NegativeMatching.matches(row.query,rule.term,rule.type)));
+    }
+    return matchCache.get(row);
   }
   visible=eligible.filter(row=>{
     if (q && !A.normalize(row.query+' '+(row.meaning||'')).includes(q)) return false;
@@ -101,14 +158,18 @@ function drawTable(){
     if (filter==='noNegative') return matchingRules(row).length===0;
     return classify(row)===filter;
   });
-  visible.sort((a,b)=>{const av=value(a,sort),bv=value(b,sort);
-    if(av==null || bv==null)return av==null ? (bv==null?0:1) : -1;
-    return typeof av==='string'?av.localeCompare(bv):bv-av;
+  const {key,direction} = sortState[view];
+  const factor = direction === 'ascending' ? 1 : -1;
+  const sortValues = new Map(visible.map(row=>[row,key === 'negativeCount' ? matchingRules(row).length : value(row,key)]));
+  visible.sort((a,b)=>{
+    const left = sortValues.get(a), right = sortValues.get(b);
+    if (left == null) return right == null ? 0 : 1;
+    if (right == null) return -1;
+    const order = numericColumns.has(key) ? left-right : textOrder.compare(left,right);
+    return order * factor;
   });
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
-  const tr=el('tr');cols.forEach(([,label])=>tr.append(el('th',label)));
-  if (view === 'ads') tr.append(el('th','否词'));
-  $('thead').replaceChildren(tr);
+  updateSortIndicators();
   $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});
     if (view === 'ads') {
       const cell=el('td'), button=el('button','添加否词','textbtn');
@@ -147,7 +208,11 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog')
 $('settings').onclick=()=>{$('settingsHeading').textContent='分析设置 · '+product.name;$('target').value=prefs.target;$('minClicks').value=prefs.min;$('settingsDialog').showModal();};
 $('settingsForm').onsubmit=e=>{e.preventDefault();prefs={target:Number($('target').value),min:Number($('minClicks').value)};const saved=save(groupKey(product,'settings'),prefs);$('settingsDialog').close();refresh();message(saved?'已更新分析设置。':'设置已更新，本次浏览有效。');};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
-for(const id of ['query','filter','sort'])$(id).addEventListener('input',()=>{page=0;drawTable();});
+$('sort').addEventListener('input',()=>{
+  const key=$('sort').value;
+  changeSort(key,numericColumns.has(key)?'descending':'ascending');
+});
+for(const id of ['query','filter'])$(id).addEventListener('input',()=>{page=0;drawTable();});
 $('prev').onclick=()=>{page--;drawTable();};$('next').onclick=()=>{page++;drawTable();};
 let fileVersion=0;
 $('file').onchange=async()=>{

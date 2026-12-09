@@ -37,3 +37,13 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 @media(max-width:540px) { .candidate-row span { min-width:60%; } .tabbar {gap:14px;} }
 
 .rule-badge { margin-right:8px; padding:3px 7px; border-radius:5px; color:#704a22; background:#f7eddb; font-size:13px; }
+
+#thead th { padding:0; }
+.sort-header {
+  display:flex; align-items:center; gap:5px; width:100%; padding:12px 10px;
+  color:inherit; font:inherit; text-align:left; background:transparent; border:0;
+}
+.sort-header:hover { background:#e5efed; }
+.sort-header:focus-visible { outline-offset:-3px; }
+.sort-icon { color:#687f87; font-size:13px; }
+#thead th[aria-sort] .sort-header, #thead th[aria-sort] .sort-icon { color:#08675d; }
