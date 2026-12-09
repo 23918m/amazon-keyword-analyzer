@@ -1,7 +1,7 @@
 /* All analysis runs in the browser. null represents an unreported value. */
 const KeywordAnalysis = (() => {
   const aliases = {
-    query: ['customer search term','客户搜索词','顾客搜索词','搜索词','search term','search query','关键词（站点原文）','关键词','keyword','keywords'],
+    query: ['customer search term','客户搜索词','顾客搜索词','用户搜索词','搜索词','search term','search query','关键词（站点原文）','关键词','keyword','keywords'],
     clicks: ['clicks','点击量','点击次数','点击'],
     impressions: ['impressions','展示量','展示次数','曝光量','曝光'],
     spend: ['spend','cost','花费','广告花费','支出'],
@@ -10,7 +10,7 @@ const KeywordAnalysis = (() => {
     volume: ['搜索量','月搜索量','search volume','monthly search volume','search query volume'],
     place: ['Listing 建议位置','listing位置','listing placement','建议位置'],
     category: ['关键词分类','词类','category'], priority: ['优先级','priority'],
-    meaning: ['中文释义','释义','translation'], relevance: ['相关性','relevance'],
+    meaning: ['中文释义','中文翻译','释义','translation'], relevance: ['相关性','relevance'],
     product: ['产品分组','产品组','product group'],
     currency: ['currency','currency code','货币','币种']
   };
@@ -80,6 +80,7 @@ const KeywordAnalysis = (() => {
         continue;
       }
       const rec={query};
+      if (kind==='ads' && columns.meaning>=0) rec.meaning=String(cells[columns.meaning]??'').trim();
       const currency=String(cells[columns.currency]??'').trim().toUpperCase();
       if(currency) currencies.add(currency);
       for(const key of kind==='ads' ? additive : ['volume','place','category','meaning','priority','relevance']) {
@@ -106,6 +107,7 @@ const KeywordAnalysis = (() => {
     }
     for(const rec of ads) {
       const x=entry(rec);
+      if (!x.meaning && rec.meaning) x.meaning=rec.meaning;
       for(const k of additive) {
         if(rec[k]==null || x[k]===null) x[k]=null;
         else x[k]=(x[k]??0)+rec[k];

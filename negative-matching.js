@@ -23,8 +23,8 @@ const NegativeMatching = (() => {
   // Recognize common power-strip attributes without inferring whether a product has them.
   const patterns = [
     /\b\d+(?:\.\d+)?[ -]?(?:foot|feet|ft|inch(?:es)?|meters?|metres?|amps?|a|joules?|j|watts?|w|volts?|v|outlets?|ports?)\b/gu,
-    /\b(?:usb[ -]?(?:type[ -]?)?[ac]|usb|flat plug|right angle|individual(?:ly)? switch(?:ed|es)?|wall mount(?:ed|able)?|double row|dual row|wide spaced|surge protection|surge protector)\b/gu,
-    /\b(?:white|black|pink|gray|grey|blue|red|outdoor|indoor|waterproof|retractable|rotating|wireless|portable|travel|desktop)\b/gu
+    /\b(?:usb[ -]?(?:type[ -]?)?[ac]|usb|flat plug|right angle|heavy[ -]duty|individual(?:ly)? switch(?:ed|es)?|wall mount(?:ed|able)?|double row|dual row|wide spaced|surge protection|surge protector)\b/gu,
+    /\b(?:white|black|pink|gray|grey|blue|red|outdoor|indoor|waterproof|retractable|rotating|wireless|portable|travel|desktop|garage|workshop|appliance|industrial|metal)\b/gu
   ];
   function attributes(query) {
     const text = normalize(query).replace(/[‐‑‒–—]/gu, '-');

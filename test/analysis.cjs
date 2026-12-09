@@ -38,3 +38,17 @@ assert.equal(A.importRows(mixed,'ads',{name:'1500J'}).rows[0].clicks,99);
 assert.throws(()=>A.importRows(mixed,'ads',{name:'4000J方孔'}),/4000J方孔/);
 assert.equal(A.importRows([['Keyword'],['term']],'library',variants).rows.length,1);
 console.log('Passed analysis, import and product filter tests.');
+
+// A summary row has no query and may contain totals for both attribution types.
+const report = [
+  ['用户搜索词', '中文翻译', '曝光量', '点击', '花费', '直接订单', '广告订单', '直接销售额', '广告销售额'],
+  ['', '', 250, 10, 3, 1, 2, 8, 16],
+  ['test keyword', '测试译名', 250, 10, 3, 1, 2, 8, 16]
+];
+const chineseReport=A.importRows(report,'ads');
+assert.equal(chineseReport.rows.length,1);
+const [imported]=A.build([],chineseReport.rows);
+assert.equal(imported.meaning,'测试译名');
+assert.equal(imported.orders,2);
+assert.equal(imported.sales,16);
+assert.equal(A.build([{query:'test keyword',meaning:'自定义翻译'}],chineseReport.rows)[0].meaning,'自定义翻译');
