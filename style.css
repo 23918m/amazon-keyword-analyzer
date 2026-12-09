@@ -47,3 +47,13 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 .sort-header:focus-visible { outline-offset:-3px; }
 .sort-icon { color:#687f87; font-size:13px; }
 #thead th[aria-sort] .sort-header, #thead th[aria-sort] .sort-icon { color:#08675d; }
+
+#attributeTools { margin:16px 0; }
+#customAttributeForm { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; }
+#customAttributeForm label { font-size:14px; font-weight:600; }
+#customAttributeList { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+#customAttributeList:empty { display:none; }
+#attributeDialog { width:min(820px,calc(100% - 32px)); }
+.attribute-drill { max-height:50vh; margin:12px 0; }
+.attribute-drill th { position:sticky; top:0; }
+.tabbar { flex-wrap:wrap; }

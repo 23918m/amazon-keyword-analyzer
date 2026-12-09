@@ -63,7 +63,7 @@ function renderNegativeView() {
   }
   const rows=reportRows(), stats=NegativeMatching.totals(rows);
   $('candidateBasis').textContent='按本产品报告汇总：属性点击量达到 '+prefs.min+' 次，且属性 CVR 低于产品整体 CVR（'+pct(stats.cvr)+'）。';
-  const candidates=NegativeMatching.candidates(rows,prefs.min);
+  const candidates=NegativeMatching.candidates(rows,prefs.min,stored(groupKey(product,'attributes'),[]));
   const area=$('candidateList');
   area.replaceChildren();
   if (!candidates.length) {

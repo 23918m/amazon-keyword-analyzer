@@ -1,13 +1,19 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script></head>
 <body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><button class="light" id="openImport">导入数据</button></div></header>
 <main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p></div><button id="settings" class="outline">分析设置</button></section>
 <section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
 <div class="panels"><section class="panel"><div class="paneltitle"><h2>广告花费分布</h2><span>前 5 个搜索词</span></div><div id="bars"></div></section><section class="panel"><div class="paneltitle"><h2>投放诊断</h2><span id="criteria"></span></div><div id="actions"></div></section></div>
 <section class="detail"><div class="detailhead"><h2>关键词明细</h2><button id="export" class="outline">导出 CSV</button></div>
-<div class="tabbar" aria-label="分析视图"><button data-view="ads" class="tab" aria-pressed="true">广告表现</button><button data-view="listing" class="tab" aria-pressed="false">Listing 词库</button><button data-view="negatives" class="tab" aria-pressed="false">否词库</button></div>
-<div id="performanceView"><div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="query" aria-label="搜索关键词或中文释义" placeholder="搜索关键词或中文释义"></label><select id="filter" aria-label="筛选结果"></select><select id="sort" aria-label="排序方式"></select></div>
+<div class="tabbar" aria-label="分析视图"><button data-view="ads" class="tab" aria-pressed="true">广告表现</button><button data-view="listing" class="tab" aria-pressed="false">Listing 词库</button><button data-view="attributes" class="tab" aria-pressed="false">属性分析</button><button data-view="negatives" class="tab" aria-pressed="false">否词库</button></div>
+<div id="performanceView">
+<div id="attributeTools" hidden>
+  <p class="caption" id="attributeBasis"></p>
+  <p class="caption">按搜索词原文中的连续词组统计。同一搜索词可计入多个属性，逐属性数据不能相加作为产品总量。</p>
+  <form id="customAttributeForm"><label for="customAttribute">自定义属性</label><input id="customAttribute" required maxlength="100" placeholder="输入报告中的词组"><button class="outline">添加到本组</button></form>
+  <div id="customAttributeList"></div>
+</div><div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="query" aria-label="搜索关键词或中文释义" placeholder="搜索关键词或中文释义"></label><select id="filter" aria-label="筛选结果"></select><select id="sort" aria-label="排序方式"></select></div>
 <div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div><div class="pager"><span id="count"></span><div><button class="outline" id="prev" aria-label="上一页">上一页</button> <button class="outline" id="next" aria-label="下一页">下一页</button></div></div></div>
 <div id="negativeView" hidden>
   <div class="negative-heading"><h3>已保存的否词</h3><button class="primary" id="newNegative" type="button">添加否词</button></div>
@@ -22,6 +28,9 @@
 <label id="sheetLabel" hidden>工作表<select id="sheet"></select></label>
 <label>或从 Excel 粘贴含表头的数据<textarea id="paste" rows="4" placeholder="关键词　点击量　花费　订单数　销售额"></textarea></label>
 <div class="modalfoot"><button type="button" class="textbtn" id="template">下载对应 CSV 模板</button><button class="primary" id="applyImport">导入并分析</button></div><p class="error" role="alert" id="importError"></p></form></dialog>
+<dialog id="attributeDialog" aria-labelledby="attributeHeading"><div class="modalhead"><h2 id="attributeHeading">属性明细</h2><button type="button" class="close" aria-label="关闭">×</button></div>
+<p id="attributeSummary"></p><div class="tablewrap attribute-drill"><table><thead><tr><th>搜索词</th><th>点击</th><th>订单</th><th>花费</th><th>销售额</th><th>CVR</th><th>ACOS</th></tr></thead><tbody id="attributeMatches"></tbody></table></div>
+<button type="button" class="outline" id="attributeNegative">复核词组否定</button></dialog>
 <dialog id="negativeDialog" aria-labelledby="negativeHeading"><form id="negativeForm">
 <div class="modalhead"><h2 id="negativeHeading">添加否词</h2><button type="button" class="close" aria-label="关闭">×</button></div>
 <p id="negativeOrigin" hidden></p>

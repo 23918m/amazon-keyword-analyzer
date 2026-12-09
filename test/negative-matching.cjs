@@ -24,3 +24,15 @@ assert.equal(N.candidates([...rows,{query:'portable',orders:null,clicks:0}],10).
 assert.equal(N.totals([]).cvr,null);
 assert.equal(N.totals([{orders:1,clicks:0}]).cvr,null);
 console.log('Passed negative matching and attribute conversion checks.');
+
+const grouped=N.attributeGroups(rows,['power strip','OUTDOOR','USB charger']);
+const byTerm=new Map(grouped.map(g=>[g.term,g]));
+assert.equal(byTerm.get('outdoor').count,2);
+assert.equal(byTerm.get('outdoor').category,'使用场景');
+assert.equal(byTerm.get('white').category,'材质与颜色');
+assert.equal(byTerm.get('power strip').clicks,100);
+assert.equal(byTerm.get('power strip').category,'自定义');
+assert.equal(byTerm.get('USB charger').count,0);
+assert.equal(byTerm.get('USB charger').cvr,null);
+assert.deepEqual(new Set(byTerm.get('outdoor').rows),new Set(rows.slice(0,2)));
+assert.equal(grouped.filter(g=>N.key(g.term,'phrase')==='phrase:outdoor').length,1);

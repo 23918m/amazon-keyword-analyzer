@@ -62,9 +62,15 @@ function showMetrics(){
 }
 const adsCols=[['query','搜索词'],['impressions','展示'],['clicks','点击'],['spend','花费'],['orders','订单'],['sales','销售额'],['ctr','CTR'],['cvr','CVR'],['acos','ACOS'],['action','投放诊断']];
 const libCols=[['query','关键词'],['meaning','中文释义'],['category','词类'],['priority','优先级'],['volume','搜索量'],['place','Listing 建议位置'],['orders','广告订单'],['listingAction','优化建议']];
-const tableHeaders = {ads: [...adsCols, ['negativeCount','否词']], listing: libCols};
-const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','negativeCount']);
+const attributeCols = [
+  ['term','属性词'], ['category','属性类型'], ['count','搜索词数'], ['impressions','展示'], ['clicks','点击'],
+  ['spend','花费'], ['orders','订单'], ['sales','销售额'], ['cvr','CVR'], ['acos','ACOS'], ['delta','CVR差值（百分点）'], ['assessment','转化表现']
+];
+const viewColumns = {ads:adsCols, listing:libCols, attributes:attributeCols};
+const tableHeaders = {...viewColumns, ads:[...adsCols, ['negativeCount','否词']]};
+const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','negativeCount','count','delta']);
 const sortState = {
+  attributes: {key:'clicks', direction:'descending'},
   ads: {key:'spend', direction:'descending'},
   listing: {key:'priority', direction:'ascending'}
 };
@@ -121,27 +127,36 @@ function value(r,k){
   if(k==='cvr')return A.ratio(r.orders,r.clicks);
   return r[k]??null;
 }
-function cellValue(r,k){const val=value(r,k);if(['ctr','cvr','acos'].includes(k))return pct(val);return typeof val==='number'?fmt(val):val||'—';}
+function cellValue(r,k){const val=value(r,k);if(view==='attributes' && ['cvr','acos'].includes(k))return attributePercent(val);if(['ctr','cvr','acos'].includes(k))return pct(val);return typeof val==='number'?fmt(val):val||'—';}
 function setView(v){
+  if (view!==v && (v==='attributes' || view==='attributes')) $('query').value='';
   view=v;page=0;
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
   const inNegatives = v === 'negatives';
+  const inAttributes = v === 'attributes';
+  $('attributeTools').hidden = !inAttributes;
+  $('query').placeholder = inAttributes ? '搜索属性词或属性类型' : '搜索关键词或中文释义';
+  $('query').setAttribute('aria-label',$('query').placeholder);
   $('performanceView').hidden = inNegatives;
   $('negativeView').hidden = !inNegatives;
   if (inNegatives) {
     renderNegativeView();
     return;
   }
-  options($('filter'),[['',v==='ads'?'全部诊断':'全部位置'],...(v==='ads'?diagnoses:[...new Set(items.map(x=>x.place).filter(Boolean))]).map(x=>[x,x])]);
-  if (v==='ads') $('filter').append(new Option('已匹配否词','matchedNegative'), new Option('尚未匹配否词','noNegative'));
+  if (inAttributes) {
+    prepareAttributes();
+  } else {
+    options($('filter'),[['',v==='ads'?'全部诊断':'全部位置'],...(v==='ads'?diagnoses:[...new Set(items.map(x=>x.place).filter(Boolean))]).map(x=>[x,x])]);
+    if (v==='ads') $('filter').append(new Option('已匹配否词','matchedNegative'),new Option('尚未匹配否词','noNegative'));
+  }
   options($('sort'),tableHeaders[v].map(([key,label])=>[key,'按'+(key==='negativeCount'?'否词数量':label)+'排序']));
   $('sort').value=sortState[v].key;
   buildTableHeader();
   drawTable();
 }
 function drawTable(){
-  const cols=view==='ads'?adsCols:libCols,filter=$('filter').value,q=A.normalize($('query').value);
-  const eligible=items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
+  const cols=viewColumns[view],filter=$('filter').value,q=A.normalize($('query').value);
+  const eligible=view==='attributes'?attributeRows:items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
   const rules=view==='ads'?stored(groupKey(product,'negatives'),[]):[];
   const matchCache = new Map();
   function matchingRules(row) {
@@ -151,6 +166,7 @@ function drawTable(){
     return matchCache.get(row);
   }
   visible=eligible.filter(row=>{
+    if (view==='attributes') return (!filter || row.category===filter) && A.normalize(row.term+' '+row.category).includes(q);
     if (q && !A.normalize(row.query+' '+(row.meaning||'')).includes(q)) return false;
     if (!filter) return true;
     if (view==='listing') return row.place===filter;
@@ -170,7 +186,10 @@ function drawTable(){
   });
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
   updateSortIndicators();
-  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});
+  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='term' && view==='attributes'){
+        const button=el('button',r.term,'textbtn');button.type='button';
+        button.title='查看匹配的搜索词';button.onclick=()=>openAttributeDetails(r);cell.append(button);
+      }else if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});
     if (view === 'ads') {
       const cell=el('td'), button=el('button','添加否词','textbtn');
       button.onclick=()=>openNegative({source:r.query,type:'exact'});
@@ -183,24 +202,31 @@ function drawTable(){
       cell.append(button);row.append(cell);
     }
     return row;}));
-  if(!visible.length){const row=el('tr'),cell=el('td',eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'),'empty');cell.colSpan=cols.length+(view==='ads'?1:0);row.append(cell);$('tbody').append(row);}
-  $('count').textContent=visible.length+' 个词 · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
+  if(!visible.length){
+    const row=el('tr');
+    const emptyText = view==='attributes' ? attributeEmptyMessage(eligible.length) :
+      (eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'));
+    const cell=el('td',emptyText,'empty');
+    cell.colSpan=tableHeaders[view].length;row.append(cell);$('tbody').append(row);
+  }
+  $('count').textContent=visible.length+(view==='attributes'?' 个属性':' 个词')+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
 }
 function refresh(){items=A.build(data.library,data.ads);showMetrics();setView(view);}
 function csvFile(name,rows){
-  function quote(v){let s=String(v??'');if(/^[\s]*[=+@-]/.test(s) || /^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+  function quote(v){let s=String(v??'');if(typeof v==='string' && (/^[\s]*[=+@-]/.test(s) || /^[\t\r]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
   const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('export').onclick=()=>{
   if (view === 'negatives') { exportNegatives(); return; }
-  const cols=view==='ads'?adsCols:libCols;
+  const cols=viewColumns[view];
   const rows=visible.map(row=>[product.name,...cols.map(([key])=>{
     const val=value(row,key);
-    return val!=null && ['ctr','acos','cvr'].includes(key)?pct(val):val;
+    if (key==='delta' && val!=null) return Number(val.toFixed(2));
+    return val!=null && ['ctr','acos','cvr'].includes(key)?(view==='attributes'?attributePercent(val):pct(val)):val;
   })]);
   const filename=product.name.replaceAll('/','-');
-  csvFile(filename+'-'+(view==='ads'?'广告表现':'Listing词库')+'.csv',[['产品分组',...cols.map(c=>c[1])],...rows]);
+  csvFile(filename+'-'+({ads:'广告表现',listing:'Listing词库',attributes:'属性分析'}[view])+'.csv',[['产品分组',...cols.map(c=>c[1])],...rows]);
 };
 $('template').onclick=()=>csvFile('导入模板-'+$('kind').value+'.csv',[$('kind').value==='ads'?['Customer Search Term','Impressions','Clicks','Spend','7 Day Total Orders (#)','7 Day Total Sales','Currency']:['关键词（站点原文）','中文释义','关键词分类','优先级','搜索量','Listing 建议位置']]);
 $('openImport').onclick=()=>{$('importHeading').textContent='导入数据 · '+product.name;$('importError').textContent='';$('importDialog').showModal();};
@@ -256,7 +282,7 @@ function selectProduct(next) {
   save(prefix+'.selected', next.id);
   data=loadGroup(next);
   prefs=stored(groupKey(next,'settings'),oldPrefs);
-  if (view !== 'negatives') view=data.ads.length?'ads':'listing';
+  if (view !== 'negatives' && view !== 'attributes') view=data.ads.length?'ads':'listing';
   fileVersion++;
   $('applyImport').disabled=false;
   $('importForm').reset();
