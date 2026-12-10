@@ -144,9 +144,50 @@ function value(r,k){
   return r[k]??null;
 }
 function cellValue(r,k){const val=value(r,k);if(view==='attributes' && ['cvr','acos'].includes(k))return attributePercent(val);if(['ctr','cvr','acos'].includes(k))return pct(val);return typeof val==='number'?fmt(val):val||'—';}
+const rangeMetrics = ['cvr','acos'];
+const rangeInputs = Array.from($('metricFilters').querySelectorAll('input'));
+const rangeDrafts = new Map();
+function rangeContext() { return product.id + '/' + view; }
+
+function restoreMetricFilters() {
+  const supported = view==='ads' || view==='attributes';
+  $('metricFilters').hidden = !supported;
+  if (!supported) return;
+  const draft = rangeDrafts.get(rangeContext()) || {};
+  for (const input of rangeInputs) input.value = draft[input.id] ?? '';
+}
+function readMetricRanges() {
+  const ranges = [];
+  const errors = [];
+  if (!$('metricFilters').hidden) {
+    for (const metric of rangeMetrics) {
+      const lower = $(metric+'Min'), upper = $(metric+'Max');
+      const min = lower.valueAsNumber, max = upper.valueAsNumber;
+      const reversed = min > max;
+      for (const input of [lower,upper]) {
+        const invalid = !input.validity.valid || reversed;
+        input.setAttribute('aria-invalid',String(invalid));
+      }
+      if (!lower.validity.valid || !upper.validity.valid) errors.push(metric.toUpperCase()+' 请输入非负数。');
+      else if (reversed) errors.push(metric.toUpperCase()+' 的最低值不能高于最高值。');
+      else if (Number.isFinite(min) || Number.isFinite(max)) ranges.push({metric,min:Number.isFinite(min)?min:0,max:Number.isFinite(max)?max:Infinity});
+    }
+    $('metricFilterError').textContent = errors.join(' ');
+    $('clearMetricFilters').disabled = !ranges.length && !errors.length;
+  }
+  return {ranges,valid:errors.length===0};
+}
+function withinRange(row, {metric,min,max}) {
+  const percent = value(row,metric);
+  if (!Number.isFinite(percent)) return false;
+  // Avoid excluding an exact boundary such as 7/50 * 100 = 14.000000000000002.
+  const tolerance = Math.abs(percent)*Number.EPSILON*2;
+  return percent+tolerance >= min && percent-tolerance <= max;
+}
 function setView(v){
   if (view!==v && (v==='attributes' || view==='attributes')) $('query').value='';
   view=v;page=0;
+  restoreMetricFilters();
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
   const inNegatives = v === 'negatives';
   const inAttributes = v === 'attributes';
@@ -181,7 +222,9 @@ function drawTable(){
     }
     return matchCache.get(row);
   }
+  const {ranges,valid} = readMetricRanges();
   visible=eligible.filter(row=>{
+    if (!valid || !ranges.every(range=>withinRange(row,range))) return false;
     if (view==='attributes') return (!filter || row.category===filter) && A.normalize(row.term+' '+row.category).includes(q);
     if (q && !A.normalize(row.query+' '+(row.meaning||'')).includes(q)) return false;
     if (!filter) return true;
@@ -222,7 +265,7 @@ function drawTable(){
     const row=el('tr');
     const emptyText = view==='attributes' ? attributeEmptyMessage(eligible.length) :
       (eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'));
-    const cell=el('td',emptyText,'empty');
+    const cell=el('td',valid ? emptyText : '请修正上方的指标范围。','empty');
     cell.colSpan=tableHeaders[view].length;row.append(cell);$('tbody').append(row);
   }
   $('count').textContent=visible.length+(view==='attributes'?' 个属性':' 个词')+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
@@ -254,6 +297,17 @@ $('sort').addEventListener('input',()=>{
   const key=$('sort').value;
   changeSort(key,numericColumns.has(key)?'descending':'ascending');
 });
+$('metricFilters').addEventListener('input',()=>{
+  rangeDrafts.set(rangeContext(),Object.fromEntries(rangeInputs.map(input=>[input.id,input.value])));
+  page=0;
+  drawTable();
+});
+$('clearMetricFilters').onclick=()=>{
+  rangeDrafts.delete(rangeContext());
+  restoreMetricFilters();
+  page=0;
+  drawTable();
+};
 for(const id of ['query','filter'])$(id).addEventListener('input',()=>{page=0;drawTable();});
 $('prev').onclick=()=>{page--;drawTable();};$('next').onclick=()=>{page++;drawTable();};
 let fileVersion=0;

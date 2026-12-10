@@ -60,3 +60,13 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 
 .conversion-metric { grid-column:1 / -1; }
 .conversion-metric .caption { margin-top:5px; }
+
+#metricFilters { margin:0 0 16px; }
+.metric-range-fields { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; }
+.metric-range-fields fieldset { display:flex; align-items:center; gap:6px; min-width:0; margin:0; border:0; padding:0; }
+.metric-range-fields legend { padding:0 0 4px; font-size:14px; font-weight:600; }
+.metric-range-fields input { width:6.2em; max-width:29vw; }
+.metric-range-fields span { color:var(--muted); }
+#metricFilters .caption, #metricFilterError { margin:6px 0 0; }
+#metricFilterError:empty { display:none; }
+#metricFilters [aria-invalid="true"] { border-color:#b34a39; }
