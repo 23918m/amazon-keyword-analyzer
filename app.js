@@ -144,7 +144,7 @@ function value(r,k){
   return r[k]??null;
 }
 function cellValue(r,k){const val=value(r,k);if(view==='attributes' && ['cvr','acos'].includes(k))return attributePercent(val);if(['ctr','cvr','acos'].includes(k))return pct(val);return typeof val==='number'?fmt(val):val||'—';}
-const rangeMetrics = ['cvr','acos'];
+const rangeMetrics = {cvr:'CVR', acos:'ACOS', clicks:'点击次数'};
 const rangeInputs = Array.from($('metricFilters').querySelectorAll('input'));
 const rangeDrafts = new Map();
 function rangeContext() { return product.id + '/' + view; }
@@ -160,7 +160,7 @@ function readMetricRanges() {
   const ranges = [];
   const errors = [];
   if (!$('metricFilters').hidden) {
-    for (const metric of rangeMetrics) {
+    for (const [metric,label] of Object.entries(rangeMetrics)) {
       const lower = $(metric+'Min'), upper = $(metric+'Max');
       const min = lower.valueAsNumber, max = upper.valueAsNumber;
       const reversed = min > max;
@@ -168,8 +168,9 @@ function readMetricRanges() {
         const invalid = !input.validity.valid || reversed;
         input.setAttribute('aria-invalid',String(invalid));
       }
-      if (!lower.validity.valid || !upper.validity.valid) errors.push(metric.toUpperCase()+' 请输入非负数。');
-      else if (reversed) errors.push(metric.toUpperCase()+' 的最低值不能高于最高值。');
+      if (!lower.validity.valid || !upper.validity.valid) {
+        errors.push(metric==='clicks' ? '点击次数请输入非负整数。' : label+' 请输入非负数。');
+      } else if (reversed) errors.push(label+' 的最低值不能高于最高值。');
       else if (Number.isFinite(min) || Number.isFinite(max)) ranges.push({metric,min:Number.isFinite(min)?min:0,max:Number.isFinite(max)?max:Infinity});
     }
     $('metricFilterError').textContent = errors.join(' ');
@@ -178,11 +179,11 @@ function readMetricRanges() {
   return {ranges,valid:errors.length===0};
 }
 function withinRange(row, {metric,min,max}) {
-  const percent = value(row,metric);
-  if (!Number.isFinite(percent)) return false;
+  const amount = value(row,metric);
+  if (!Number.isFinite(amount)) return false;
   // Avoid excluding an exact boundary such as 7/50 * 100 = 14.000000000000002.
-  const tolerance = Math.abs(percent)*Number.EPSILON*2;
-  return percent+tolerance >= min && percent-tolerance <= max;
+  const tolerance = metric==='clicks' ? 0 : Math.abs(amount)*Number.EPSILON*2;
+  return amount+tolerance >= min && amount-tolerance <= max;
 }
 function setView(v){
   if (view!==v && (v==='attributes' || view==='attributes')) $('query').value='';

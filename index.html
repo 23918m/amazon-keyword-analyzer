@@ -26,9 +26,14 @@
       <span aria-hidden="true">至</span>
       <input id="acosMax" type="number" min="0" step="any" aria-label="ACOS 最高百分比" placeholder="最高">
     </fieldset>
+    <fieldset><legend>点击次数（次）</legend>
+      <input id="clicksMin" type="number" inputmode="numeric" min="0" step="1" aria-label="最低点击次数" placeholder="最低">
+      <span aria-hidden="true">至</span>
+      <input id="clicksMax" type="number" inputmode="numeric" min="0" step="1" aria-label="最高点击次数" placeholder="最高">
+    </fieldset>
     <button type="button" class="outline" id="clearMetricFilters">清空范围</button>
   </div>
-  <p class="caption">范围包含上下限，留空表示不限。填写 5 表示 5%。</p>
+  <p class="caption">范围包含上下限，留空表示不限。CVR 和 ACOS 填 5 表示 5%，点击次数填整数。</p>
   <p id="metricFilterError" class="error" role="alert"></p>
 </div>
 <div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody><tfoot id="filteredTotals"></tfoot></table></div><div class="pager"><span id="count"></span><div><button class="outline" id="prev" aria-label="上一页">上一页</button> <button class="outline" id="next" aria-label="下一页">下一页</button></div></div></div>
