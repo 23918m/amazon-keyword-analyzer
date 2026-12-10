@@ -51,14 +51,14 @@ function el(tag,txt,cls){const node=document.createElement(tag);if(txt!=null)nod
 function options(node,entries){node.replaceChildren(...entries.map(([value,label])=>new Option(label,value)));}
 function message(s){$('message').textContent=s;}
 
-function conversionCard(title, scope, rows) {
+function productConversionCard(name, rows) {
   const clicks = A.total(rows,'clicks');
   const orders = A.total(rows,'orders');
   const cvr = A.ratio(orders,clicks);
   const card = el('article',null,'metric conversion-metric');
-  card.append(el('small',title), el('strong',cvr==null?'—':cvr.toFixed(2)+'%'));
+  card.append(el('small','本产品广告平均转化率（CVR）'), el('strong',cvr==null?'—':cvr.toFixed(2)+'%'));
   const figures = rows.length ? fmt(orders)+' 单 ÷ '+fmt(clicks)+' 次点击' : '暂无广告报告';
-  card.append(el('p',scope+' · '+figures,'caption'));
+  card.append(el('p',name+' · '+figures,'caption'));
   return card;
 }
 
@@ -68,12 +68,7 @@ function showMetrics(){
   const money=data.currency || '报告币种';
   const values=[['关键词总数',fmt(items.length),'个'],['广告花费',fmt(spend),money],['广告销售额',fmt(sales),money],['整体 ACOS',pct(A.ratio(spend,sales)),'']];
   $('metrics').replaceChildren(...values.map(([label,val,unit])=>{const box=el('article',null,'metric'),num=el('strong',val);num.append(el('i',unit));box.append(el('small',label),num);return box;}));
-  const reports = productGroups.map(group => group.id===product.id ? data.ads : loadAdReport(group).rows)
-    .filter(rows => rows.length);
-  $('metrics').append(
-    conversionCard('本产品平均转化率（CVR）',product.name,data.ads),
-    conversionCard('全部产品平均转化率（CVR）',reports.length+' / '+productGroups.length+' 个产品组',reports.flat())
-  );
+  $('metrics').append(productConversionCard(product.name,data.ads));
   $('source').textContent=product.name+'　·　'+[['libraryName','词库'],['adsName','广告']].filter(([k])=>data[k]).map(([k,t])=>t+' / '+data[k]).join('　·　');
   $('criteria').textContent='目标 ACOS '+prefs.target+'%';
   const top=terms.filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend).slice(0,5);
