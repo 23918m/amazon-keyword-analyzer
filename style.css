@@ -70,3 +70,8 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 #metricFilters .caption, #metricFilterError { margin:6px 0 0; }
 #metricFilterError:empty { display:none; }
 #metricFilters [aria-invalid="true"] { border-color:#b34a39; }
+
+#filteredTotals th, #filteredTotals td {
+  background:#eaf3f1; color:var(--ink); border-top:2px solid #bbd2cd; font-weight:650;
+}
+#filteredTotals small { display:block; margin-top:2px; color:var(--muted); font-size:12px; font-weight:500; }

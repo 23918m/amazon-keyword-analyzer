@@ -3,7 +3,7 @@ const KeywordAnalysis = (() => {
   const aliases = {
     query: ['customer search term','客户搜索词','顾客搜索词','用户搜索词','搜索词','search term','search query','关键词（站点原文）','关键词','keyword','keywords'],
     clicks: ['clicks','点击量','点击次数','点击'],
-    impressions: ['impressions','展示量','展示次数','曝光量','曝光'],
+    impressions: ['impressions','展示','展示量','展示次数','曝光量','曝光'],
     spend: ['spend','cost','花费','广告花费','支出'],
     orders: ['orders','广告订单','订单数','订单量','订单'],
     sales: ['sales','广告销售额','销售额'],
@@ -119,6 +119,17 @@ const KeywordAnalysis = (() => {
     return rows.length && rows.every(r=>Number.isFinite(r[key])) ? rows.reduce((n,r)=>n+r[key],0) : null;
   }
   function ratio(a,b) { return Number.isFinite(a)&&b>0 ? a/b*100 : null; }
+  function reportTotals(rows) {
+    const sums = {};
+    for (const field of additive) sums[field] = rows.length ? total(rows,field) : 0;
+    return {
+      ...sums,
+      count:rows.length,
+      ctr:ratio(sums.clicks,sums.impressions),
+      cvr:ratio(sums.orders,sums.clicks),
+      acos:ratio(sums.spend,sums.sales)
+    };
+  }
   function advice(r,target,min) {
     const acos=ratio(r.spend,r.sales);
     if(r.orders===0 && r.clicks>=min && r.spend>0) return '复核否定词';
@@ -134,6 +145,6 @@ const KeywordAnalysis = (() => {
     if (row.orders>0) return '核对出单词与卖点';
     return '确认与产品的相关性';
   }
-  return {delimited,importRows,build,total,ratio,advice,normalize,listingAdvice};
+  return {delimited,importRows,build,total,ratio,reportTotals,advice,normalize,listingAdvice};
 })();
 if(typeof module!=='undefined') module.exports=KeywordAnalysis;

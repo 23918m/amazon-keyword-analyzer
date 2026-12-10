@@ -211,6 +211,31 @@ function setView(v){
   buildTableHeader();
   drawTable();
 }
+function renderFilteredTotals(valid) {
+  const footer = $('filteredTotals');
+  footer.replaceChildren();
+  if (!valid || (view !== 'ads' && view !== 'attributes')) return;
+
+  const attributes = view === 'attributes';
+  const rows = attributes ? [...new Set(visible.flatMap(group=>group.rows))] : visible;
+  const totals = A.reportTotals(rows);
+  if (attributes) {
+    const baseline = A.ratio(A.total(data.ads,'orders'),A.total(data.ads,'clicks'));
+    totals.delta = totals.cvr!=null && baseline!=null ? totals.cvr-baseline : null;
+  }
+  const tr = el('tr');
+  const label = el('th','筛选结果合计');
+  label.scope = 'row';
+  label.append(el('small',attributes ? visible.length+' 个属性 · 搜索词去重' : totals.count+' 个搜索词'));
+  tr.append(label);
+  for (const [field] of tableHeaders[view].slice(1)) {
+    const metric = totals[field];
+    let display = fmt(metric);
+    if (['ctr','cvr','acos'].includes(field) && Number.isFinite(metric)) display = metric.toFixed(2)+'%';
+    tr.append(el('td',display));
+  }
+  footer.append(tr);
+}
 function drawTable(){
   const cols=viewColumns[view],filter=$('filter').value,q=A.normalize($('query').value);
   const eligible=view==='attributes'?attributeRows:items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
@@ -245,6 +270,7 @@ function drawTable(){
   });
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
   updateSortIndicators();
+  renderFilteredTotals(valid);
   $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='term' && view==='attributes'){
         const button=el('button',r.term,'textbtn');button.type='button';
         button.title='查看匹配的搜索词';button.onclick=()=>openAttributeDetails(r);cell.append(button);

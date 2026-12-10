@@ -52,3 +52,17 @@ assert.equal(imported.meaning,'测试译名');
 assert.equal(imported.orders,2);
 assert.equal(imported.sales,16);
 assert.equal(A.build([{query:'test keyword',meaning:'自定义翻译'}],chineseReport.rows)[0].meaning,'自定义翻译');
+
+// The footer recomputes rates from total traffic, including rows with zero sales.
+const footerRows = A.importRows([
+  ['搜索词','展示','点击','广告订单','花费','广告销售额'],
+  ['test A',1000,90,9,18,60],
+  ['test B',250,10,0,2,0]
+],'ads').rows;
+assert.deepEqual(A.reportTotals(footerRows), {
+  clicks:100, impressions:1250, spend:20, orders:9, sales:60, count:2,
+  ctr:8, cvr:9, acos:20/60*100
+});
+assert.equal(A.reportTotals([{clicks:null,orders:1}]).cvr,null);
+assert.equal(A.reportTotals([]).clicks,0);
+assert.equal(A.reportTotals([]).acos,null);
