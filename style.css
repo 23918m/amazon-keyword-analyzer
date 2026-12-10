@@ -57,3 +57,7 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 .attribute-drill { max-height:50vh; margin:12px 0; }
 .attribute-drill th { position:sticky; top:0; }
 .tabbar { flex-wrap:wrap; }
+
+.conversion-metric { grid-column:span 2; }
+.conversion-metric .caption { margin-top:5px; }
+@media(max-width:560px) { .conversion-metric { grid-column:1 / -1; } }
