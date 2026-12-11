@@ -13,7 +13,11 @@
   <p class="caption">按搜索词原文中的连续词组统计。同一搜索词可计入多个属性，逐属性数据不能相加作为产品总量。</p>
   <form id="customAttributeForm"><label for="customAttribute">自定义属性</label><input id="customAttribute" required maxlength="100" placeholder="输入报告中的词组"><button class="outline">添加到本组</button></form>
   <div id="customAttributeList"></div>
-</div><div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="query" aria-label="搜索关键词或中文释义" placeholder="搜索关键词或中文释义"></label><select id="filter" aria-label="筛选结果"></select><select id="sort" aria-label="排序方式"></select></div>
+</div><div class="filters"><label class="search"><span aria-hidden="true">⌕</span><input id="query" aria-label="搜索关键词或中文释义" placeholder="搜索关键词或中文释义"></label><select id="filter" aria-label="筛选结果"></select><select id="asinFilter" aria-label="按 ASIN 筛选" title="以 B0 开头的搜索词视为 ASIN，不区分大小写">
+  <option value="all">全部（含 ASIN）</option>
+  <option value="only">仅看 ASIN</option>
+  <option value="exclude">排除 ASIN</option>
+</select><select id="sort" aria-label="排序方式"></select></div>
 <div id="metricFilters" hidden>
   <div class="metric-range-fields">
     <fieldset><legend>转化率 CVR（%）</legend>

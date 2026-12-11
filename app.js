@@ -147,13 +147,14 @@ function cellValue(r,k){const val=value(r,k);if(view==='attributes' && ['cvr','a
 const rangeMetrics = {cvr:'CVR', acos:'ACOS', clicks:'点击次数'};
 const rangeInputs = Array.from($('metricFilters').querySelectorAll('input'));
 const rangeDrafts = new Map();
-function rangeContext() { return product.id + '/' + view; }
+const asinFilters = new Map();
+function filterContext() { return product.id + '/' + view; }
 
 function restoreMetricFilters() {
   const supported = view==='ads' || view==='attributes';
   $('metricFilters').hidden = !supported;
   if (!supported) return;
-  const draft = rangeDrafts.get(rangeContext()) || {};
+  const draft = rangeDrafts.get(filterContext()) || {};
   for (const input of rangeInputs) input.value = draft[input.id] ?? '';
 }
 function readMetricRanges() {
@@ -189,6 +190,8 @@ function setView(v){
   if (view!==v && (v==='attributes' || view==='attributes')) $('query').value='';
   view=v;page=0;
   restoreMetricFilters();
+  $('asinFilter').hidden = v!=='ads' && v!=='listing';
+  $('asinFilter').value = asinFilters.get(filterContext()) || 'all';
   document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===v)));
   const inNegatives = v === 'negatives';
   const inAttributes = v === 'attributes';
@@ -248,10 +251,15 @@ function drawTable(){
     }
     return matchCache.get(row);
   }
+  const asinMode = $('asinFilter').value;
   const {ranges,valid} = readMetricRanges();
   visible=eligible.filter(row=>{
     if (!valid || !ranges.every(range=>withinRange(row,range))) return false;
     if (view==='attributes') return (!filter || row.category===filter) && A.normalize(row.term+' '+row.category).includes(q);
+    if (asinMode !== 'all') {
+      const isAsin = A.normalize(row.query).startsWith('b0');
+      if (isAsin !== (asinMode === 'only')) return false;
+    }
     if (q && !A.normalize(row.query+' '+(row.meaning||'')).includes(q)) return false;
     if (!filter) return true;
     if (view==='listing') return row.place===filter;
@@ -325,16 +333,21 @@ $('sort').addEventListener('input',()=>{
   changeSort(key,numericColumns.has(key)?'descending':'ascending');
 });
 $('metricFilters').addEventListener('input',()=>{
-  rangeDrafts.set(rangeContext(),Object.fromEntries(rangeInputs.map(input=>[input.id,input.value])));
+  rangeDrafts.set(filterContext(),Object.fromEntries(rangeInputs.map(input=>[input.id,input.value])));
   page=0;
   drawTable();
 });
 $('clearMetricFilters').onclick=()=>{
-  rangeDrafts.delete(rangeContext());
+  rangeDrafts.delete(filterContext());
   restoreMetricFilters();
   page=0;
   drawTable();
 };
+$('asinFilter').addEventListener('change',()=>{
+  asinFilters.set(filterContext(),$('asinFilter').value);
+  page=0;
+  drawTable();
+});
 for(const id of ['query','filter'])$(id).addEventListener('input',()=>{page=0;drawTable();});
 $('prev').onclick=()=>{page--;drawTable();};$('next').onclick=()=>{page++;drawTable();};
 let fileVersion=0;
