@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script></head>
 <body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><button class="light" id="openImport">导入数据</button></div></header>
-<main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p></div><button id="settings" class="outline">分析设置</button></section>
+<main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p><div id="reportStorage" hidden><span class="caption" id="reportStatus" role="status"></span> <a href="/reports/4000j-switches/original.xlsx" download>下载恢复原表</a></div></div><button id="settings" class="outline">分析设置</button></section>
 <section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
 <div class="panels"><section class="panel"><div class="paneltitle"><h2>广告花费分布</h2><span>前 5 个搜索词</span></div><div id="bars"></div></section><section class="panel"><div class="paneltitle"><h2>投放诊断</h2><span id="criteria"></span></div><div id="actions"></div></section></div>
@@ -49,6 +49,7 @@
 </div></section>
 <p id="message" role="status"></p></main>
 <dialog id="importDialog"><form id="importForm"><div class="modalhead"><h2 id="importHeading">导入分析数据</h2><button type="button" class="close" aria-label="关闭">×</button></div><p>导入当前产品的报告。同类数据会被替换。混合报告可添加「产品分组」列，工具只读取当前组的行。请使用同一站点、币种和周期。</p>
+<p id="privateImportNote" class="caption" hidden>导入广告报告将更新本产品的网站副本。下次可在其他浏览器用同一账号读取。</p>
 <label>数据类型<select id="kind"><option value="ads">广告搜索词报告</option><option value="library">Listing 关键词库</option></select></label>
 <label>选择文件（XLSX、CSV、TSV）<input type="file" id="file" accept=".xlsx,.csv,.tsv,.txt"></label>
 <label id="sheetLabel" hidden>工作表<select id="sheet"></select></label>

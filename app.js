@@ -24,10 +24,15 @@ if (oldData && !oldData.demo && Array.isArray(oldData.library) && Array.isArray(
   groups.push({id:'legacy', name:'旧版未分组', terms:[]});
 }
 const lastGroup=stored(prefix+'.selected', null);
-let product=groups.find(g=>g.id===lastGroup) || groups[0];
+const hostedProductId = document.querySelector('meta[name="private-ad-reports"]')?.content;
+const requestedGroup = new URLSearchParams(location.search).get('product');
+let product=groups.find(g=>g.id===requestedGroup) || groups.find(g=>g.id===lastGroup) || groups.find(g=>g.id===hostedProductId) || groups[0];
+let privateReport, privateETag, reportRequest=0;
+const reportUrl='/reports/4000j-switches/current.json';
 function groupKey(group, type) { return prefix+'.'+group.id+'.'+type; }
 const oldPrefs=stored('keyword-analysis-settings-v1',{target:30,min:20});
 function loadAdReport(group) {
+  if (group.id === hostedProductId && privateReport) return privateReport;
   const fallback = group.id === 'legacy' ? {rows:oldData.ads, name:oldData.adsName, currency:oldData.currency} : {rows:[]};
   return stored(groupKey(group,'ads'),fallback);
 }
@@ -305,6 +310,43 @@ function drawTable(){
   }
   $('count').textContent=visible.length+(view==='attributes'?' 个属性':' 个词')+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
 }
+async function readPrivateReport() {
+  const enabled=product.id===hostedProductId;
+  $('reportStorage').hidden=!enabled;
+  $('privateImportNote').hidden=!enabled;
+  const request=++reportRequest;
+  if (!enabled) return;
+  $('reportStatus').textContent='正在读取网站报告…';
+  try {
+    const response=await fetch(reportUrl,{cache:'no-store'});
+    if (!response.ok && response.status!==404) throw Error();
+    const report=response.ok ? await response.json() : null;
+    if (request!==reportRequest) return;
+    privateETag=response.ok ? response.headers.get('ETag') : null;
+    if (report && (!privateETag || !Array.isArray(report.rows))) throw Error();
+    privateReport=report;
+    const firstLoad=!data.ads.length && report;
+    data=loadGroup(product);
+    if (firstLoad && view==='listing' && !explicitView) view='ads';
+    refresh();
+    $('reportStatus').textContent=report ? '广告报告已保存在此私有网站。' : '网站尚无本产品的广告报告。';
+  } catch {
+    if (request!==reportRequest) return;
+    privateETag=undefined;
+    $('reportStatus').textContent='未能读取网站报告。请确认登录账号后刷新。';
+  }
+}
+async function writePrivateReport(report, etag) {
+  if (etag===undefined) throw Error('请先刷新并读取网站报告，再导入。');
+  const headers={'Content-Type':'application/json'};
+  if (etag===null) headers['If-None-Match']='*';
+  else headers['If-Match']=etag;
+  const response=await fetch(reportUrl,{method:'PUT',headers,body:JSON.stringify(report)});
+  if (!response.ok) throw Error(response.status===412?'另一处已更新报告，请刷新后重新导入。':'网站保存失败。请保留原文件，稍后重新导入。');
+  ++reportRequest;
+  privateReport=report;
+  privateETag=response.headers.get('ETag');
+}
 function refresh(){items=A.build(data.library,data.ads);showMetrics();setView(view);}
 function csvFile(name,rows){
   function quote(v){let s=String(v??'');if(typeof v==='string' && (/^[\s]*[=+@-]/.test(s) || /^[\t\r]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
@@ -327,7 +369,8 @@ $('openImport').onclick=()=>{$('importHeading').textContent='导入数据 · '+p
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('settings').onclick=()=>{$('settingsHeading').textContent='分析设置 · '+product.name;$('target').value=prefs.target;$('minClicks').value=prefs.min;$('settingsDialog').showModal();};
 $('settingsForm').onsubmit=e=>{e.preventDefault();prefs={target:Number($('target').value),min:Number($('minClicks').value)};const saved=save(groupKey(product,'settings'),prefs);$('settingsDialog').close();refresh();message(saved?'已更新分析设置。':'设置已更新，本次浏览有效。');};
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+let explicitView=false;
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{explicitView=true;setView(b.dataset.view);});
 $('sort').addEventListener('input',()=>{
   const key=$('sort').value;
   changeSort(key,numericColumns.has(key)?'descending':'ascending');
@@ -370,6 +413,7 @@ $('paste').oninput=()=>{if($('paste').value){fileVersion++;$('file').value='';$(
 $('importForm').onsubmit=async e=>{
   e.preventDefault();const f=$('file').files[0],kind=$('kind').value,group=product;
   const version=++fileVersion;
+  const previousETag=privateETag;
   $('importError').textContent='';$('applyImport').disabled=true;
   try{
     if(!f&&!$('paste').value.trim())throw Error('请选择文件或粘贴数据。');
@@ -378,16 +422,27 @@ $('importForm').onsubmit=async e=>{
     else matrix=A.delimited(f?await f.text():$('paste').value);
     if (version!==fileVersion || group!==product) return;
     const parsed=A.importRows(matrix,kind,group);
-    const persisted=save(groupKey(group,kind),{rows:parsed.rows,name:f?.name||'粘贴数据',currency:parsed.currency});
+    const record={rows:parsed.rows,name:f?.name||'粘贴数据',currency:parsed.currency};
+    const toWebsite=group.id===hostedProductId && kind==='ads';
+    if (toWebsite) await writePrivateReport(record,previousETag);
+    const persisted=save(groupKey(group,kind),record);
+    if (version!==fileVersion || group!==product) return;
+    if (toWebsite) $('reportStatus').textContent='广告报告已保存在此私有网站。';
     data=loadGroup(group);
     view=kind==='ads'?'ads':'listing';$('query').value='';refresh();$('importDialog').close();
     $('importForm').reset();$('sheetLabel').hidden=true;
     const skipped=parsed.skipped?'，跳过其他或未标记分组的 '+parsed.skipped+' 行':'';
-    message(group.name+' 已导入 '+parsed.rows.length+' 行'+skipped+'。'+(persisted?'已保存到此浏览器。':'浏览器未能保存，本次浏览仍可分析和导出。'));
+    message(group.name+' 已导入 '+parsed.rows.length+' 行'+skipped+'。'+(toWebsite?'已保存到此私有网站。':(persisted?'已保存到此浏览器。':'浏览器未能保存，本次浏览仍可分析和导出。')));
   }catch(err){if(version===fileVersion)$('importError').textContent=err.message||'导入失败，请检查文件。';}
   finally{if(version===fileVersion)$('applyImport').disabled=false;}
 };
 function selectProduct(next) {
+  if (requestedGroup) {
+    const url=new URL(location.href);
+    url.searchParams.set('product', next.id);
+    history.replaceState(null,'',url);
+  }
+  explicitView=false;
   product=next;
   save(prefix+'.selected', next.id);
   data=loadGroup(next);
@@ -403,6 +458,7 @@ function selectProduct(next) {
     button.setAttribute('aria-pressed',String(button.dataset.product===next.id));
   });
   refresh();
+  readPrivateReport();
 }
 for (const group of groups) {
   const button=el('button',group.name,'product-button');
@@ -412,3 +468,4 @@ for (const group of groups) {
   $('products').append(button);
 }
 refresh();
+readPrivateReport();
