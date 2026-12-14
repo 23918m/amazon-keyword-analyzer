@@ -3,12 +3,12 @@ const A=KeywordAnalysis;
 const $=id=>document.getElementById(id);
 const prefix='keyword-analysis-products-v2';
 const transient=new Map();
-function stored(key, fallback) {
+function readLocal(key, fallback) {
   if (transient.has(key)) return transient.get(key);
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
   catch { return fallback; }
 }
-function save(key, value) {
+function saveLocal(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     transient.delete(key);
@@ -17,6 +17,18 @@ function save(key, value) {
     transient.set(key, value);
     return false;
   }
+}
+const cloud=new CloudWorkspace(prefix,readLocal,saveLocal);
+function stored(key,fallback){
+  const name=cloud.name(key);
+  if(name && cloud.ready)return cloud.values.get(name)??fallback;
+  return readLocal(key,fallback);
+}
+function save(key,value){
+  const persisted=saveLocal(key,value);
+  const name=cloud.name(key);
+  if(name)cloud.write(name,value,{optimistic:true}).catch(err=>{cloud.status(err.message+' 本机更改待同步。');});
+  return persisted;
 }
 const groups=[...productGroups];
 const oldData=stored('keyword-analysis-dataset-v1',null);
@@ -27,17 +39,14 @@ const lastGroup=stored(prefix+'.selected', null);
 const hostedProductId = document.querySelector('meta[name="private-ad-reports"]')?.content;
 const requestedGroup = new URLSearchParams(location.search).get('product');
 let product=groups.find(g=>g.id===requestedGroup) || groups.find(g=>g.id===lastGroup) || groups.find(g=>g.id===hostedProductId) || groups[0];
-let privateReport, privateETag, reportRequest=0;
-const reportUrl='/reports/4000j-switches/current.json';
 function groupKey(group, type) { return prefix+'.'+group.id+'.'+type; }
 const oldPrefs=stored('keyword-analysis-settings-v1',{target:30,min:20});
 function loadAdReport(group) {
-  if (group.id === hostedProductId && privateReport) return privateReport;
-  const fallback = group.id === 'legacy' ? {rows:oldData.ads, name:oldData.adsName, currency:oldData.currency} : {rows:[]};
+  const fallback = group.id === 'legacy' ? {rows:oldData?.ads || [], name:oldData?.adsName, currency:oldData?.currency} : {rows:[]};
   return stored(groupKey(group,'ads'),fallback);
 }
 function loadGroup(group) {
-  const legacy=group.id==='legacy' ? oldData : {};
+  const legacy=group.id==='legacy' ? oldData || {} : {};
   const seeds=group.terms.map(([query,meaning])=>({query,meaning,category:'候选词'}));
   const library=stored(groupKey(group,'library'),{
     rows:legacy.library || seeds, name:legacy.libraryName || (group.id==='legacy'?'':'英文候选词（待验证）')
@@ -310,43 +319,6 @@ function drawTable(){
   }
   $('count').textContent=visible.length+(view==='attributes'?' 个属性':' 个词')+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
 }
-async function readPrivateReport() {
-  const enabled=product.id===hostedProductId;
-  $('reportStorage').hidden=!enabled;
-  $('privateImportNote').hidden=!enabled;
-  const request=++reportRequest;
-  if (!enabled) return;
-  $('reportStatus').textContent='正在读取网站报告…';
-  try {
-    const response=await fetch(reportUrl,{cache:'no-store'});
-    if (!response.ok && response.status!==404) throw Error();
-    const report=response.ok ? await response.json() : null;
-    if (request!==reportRequest) return;
-    privateETag=response.ok ? response.headers.get('ETag') : null;
-    if (report && (!privateETag || !Array.isArray(report.rows))) throw Error();
-    privateReport=report;
-    const firstLoad=!data.ads.length && report;
-    data=loadGroup(product);
-    if (firstLoad && view==='listing' && !explicitView) view='ads';
-    refresh();
-    $('reportStatus').textContent=report ? '广告报告已保存在此私有网站。' : '网站尚无本产品的广告报告。';
-  } catch {
-    if (request!==reportRequest) return;
-    privateETag=undefined;
-    $('reportStatus').textContent='未能读取网站报告。请确认登录账号后刷新。';
-  }
-}
-async function writePrivateReport(report, etag) {
-  if (etag===undefined) throw Error('请先刷新并读取网站报告，再导入。');
-  const headers={'Content-Type':'application/json'};
-  if (etag===null) headers['If-None-Match']='*';
-  else headers['If-Match']=etag;
-  const response=await fetch(reportUrl,{method:'PUT',headers,body:JSON.stringify(report)});
-  if (!response.ok) throw Error(response.status===412?'另一处已更新报告，请刷新后重新导入。':'网站保存失败。请保留原文件，稍后重新导入。');
-  ++reportRequest;
-  privateReport=report;
-  privateETag=response.headers.get('ETag');
-}
 function refresh(){items=A.build(data.library,data.ads);showMetrics();setView(view);}
 function csvFile(name,rows){
   function quote(v){let s=String(v??'');if(typeof v==='string' && (/^[\s]*[=+@-]/.test(s) || /^[\t\r]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
@@ -413,7 +385,6 @@ $('paste').oninput=()=>{if($('paste').value){fileVersion++;$('file').value='';$(
 $('importForm').onsubmit=async e=>{
   e.preventDefault();const f=$('file').files[0],kind=$('kind').value,group=product;
   const version=++fileVersion;
-  const previousETag=privateETag;
   $('importError').textContent='';$('applyImport').disabled=true;
   try{
     if(!f&&!$('paste').value.trim())throw Error('请选择文件或粘贴数据。');
@@ -423,11 +394,10 @@ $('importForm').onsubmit=async e=>{
     if (version!==fileVersion || group!==product) return;
     const parsed=A.importRows(matrix,kind,group);
     const record={rows:parsed.rows,name:f?.name||'粘贴数据',currency:parsed.currency};
-    const toWebsite=group.id===hostedProductId && kind==='ads';
-    if (toWebsite) await writePrivateReport(record,previousETag);
-    const persisted=save(groupKey(group,kind),record);
+    const toWebsite=cloud.enabled;
+    if(toWebsite)await cloud.write(group.id+'.'+kind,record);
+    const persisted=saveLocal(groupKey(group,kind),record);
     if (version!==fileVersion || group!==product) return;
-    if (toWebsite) $('reportStatus').textContent='广告报告已保存在此私有网站。';
     data=loadGroup(group);
     view=kind==='ads'?'ads':'listing';$('query').value='';refresh();$('importDialog').close();
     $('importForm').reset();$('sheetLabel').hidden=true;
@@ -458,14 +428,82 @@ function selectProduct(next) {
     button.setAttribute('aria-pressed',String(button.dataset.product===next.id));
   });
   refresh();
-  readPrivateReport();
+  if(cloud.enabled)$('originalFile').hidden=product.id!==hostedProductId;
 }
-for (const group of groups) {
+function addProductButton(group) {
   const button=el('button',group.name,'product-button');
   button.dataset.product=group.id;
   button.setAttribute('aria-pressed',String(group.id===product.id));
   button.onclick=()=>selectProduct(group);
   $('products').append(button);
 }
+for(const group of groups)addProductButton(group);
 refresh();
-readPrivateReport();
+if(cloud.enabled)startCloud();
+
+async function startCloud(){
+  $('reportStorage').hidden=false;
+  $('privateImportNote').hidden=false;
+  $('originalFile').hidden=product.id!==hostedProductId;
+  const sections=document.querySelectorAll('main, header');
+  for(const section of sections)section.inert=true;
+  try{
+    await cloud.initialize(groups,oldData,readLocal('keyword-analysis-settings-v1',null));
+    if(!groups.some(g=>g.id==='legacy') && [...cloud.values.keys()].some(k=>k.startsWith('legacy.'))){
+      const legacy={id:'legacy',name:'旧版未分组',terms:[]};
+      groups.push(legacy);addProductButton(legacy);
+      if((requestedGroup||lastGroup)==='legacy'){
+        product=legacy;
+        for(const button of $('products').children)button.setAttribute('aria-pressed',String(button.dataset.product===legacy.id));
+        $('originalFile').hidden=true;
+      }
+    }
+    data=loadGroup(product);prefs=stored(groupKey(product,'settings'),oldPrefs);
+    if(!explicitView && !['negatives','attributes'].includes(view))view=data.ads.length?'ads':'listing';
+    refresh();
+  }catch(err){cloud.status('云端同步未完成。请确认登录账号并刷新重试。 '+err.message);}
+  finally{for(const section of sections)section.inert=false;}
+}
+let historyCursor=null, historyBase=null;
+async function loadBackups(append=false){
+  const dialogState=await cloud.request('state');
+  const list=await cloud.request('history'+(append?'?cursor='+encodeURIComponent(historyCursor):''));
+  if(!append){$('backupVersions').replaceChildren();historyBase=dialogState.id;}
+  for(const snap of list.items){
+    const label=new Date(snap.time).toLocaleString('zh-CN')+' · '+snap.label;
+    $('backupVersions').append(new Option(label,snap.id));
+  }
+  historyCursor=list.cursor;
+  $('olderBackups').hidden=!historyCursor;
+  $('backupVersions').onchange();
+}
+$('backupVersions').onchange=()=>{
+  const id=$('backupVersions').value;
+  $('downloadBackup').hidden=!id;
+  if(id)$('downloadBackup').href='/cloud/download/'+encodeURIComponent(id);
+  $('restoreBackup').disabled=!id || id===historyBase;
+};
+async function backupAction(action){
+  const buttons=['makeBackup','restoreBackup','olderBackups'];
+  for(const id of buttons)$(id).disabled=true;
+  try{await action();}catch(err){$('backupStatus').textContent=err.message;}
+  finally{for(const id of buttons)$(id).disabled=false;$('backupVersions').onchange();}
+}
+$('openBackups').onclick=()=>{
+  $('backupDialog').showModal();$('backupStatus').textContent='';
+  $('backupVersions').replaceChildren();$('downloadBackup').hidden=true;
+  backupAction(()=>loadBackups());
+};
+$('olderBackups').onclick=()=>backupAction(()=>loadBackups(true));
+$('makeBackup').onclick=()=>backupAction(async()=>{
+  await Promise.all([...cloud.chains.values()]);
+  if(!cloud.ready || cloud.unsaved.size)throw Error('请先完成云端同步。');
+  const snap=await cloud.request('checkpoint',{});
+  await loadBackups();$('backupVersions').value=snap.id;$('backupStatus').textContent='已创建完整备份。';
+});
+$('restoreBackup').onclick=()=>backupAction(async()=>{
+  if(!confirm('将用所选备份恢复全部产品。当前数据仍会保留为历史版本。继续恢复？'))return;
+  if(!cloud.ready || cloud.unsaved.size || cloud.chains.size)throw Error('请先完成云端同步。');
+  await cloud.request('restore',{id:$('backupVersions').value,base:historyBase});
+  location.reload();
+});

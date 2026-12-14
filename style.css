@@ -75,3 +75,8 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
   background:#eaf3f1; color:var(--ink); border-top:2px solid #bbd2cd; font-weight:650;
 }
 #filteredTotals small { display:block; margin-top:2px; color:var(--muted); font-size:12px; font-weight:500; }
+#reportStorage { margin-top:6px; line-height:1.7; }
+#reportStorage a, #downloadBackup { color:var(--accent, #00796b); font-size:14px; }
+#reportStorage > * { margin-right:10px; }
+#backupVersions { min-width:0; width:100%; }
+#backupDialog .modalfoot { flex-wrap:wrap; margin-top:16px; }
