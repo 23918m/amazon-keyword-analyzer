@@ -1,7 +1,9 @@
 /* All analysis runs in the browser. null represents an unreported value. */
 const KeywordAnalysis = (() => {
   const aliases = {
-    query: ['customer search term','客户搜索词','顾客搜索词','用户搜索词','搜索词','search term','search query','关键词（站点原文）','关键词','keyword','keywords'],
+    query: ['customer search term','客户搜索词','顾客搜索词','用户搜索词','买家搜索词','消费者搜索词','搜索词','search term','search query','关键词（站点原文）','关键词','keyword','keywords'],
+    target: ['keyword text','投放关键词','广告关键词','关键词文本','关键词原文','targeting','投放','投放目标','keyword','关键词'],
+    matchType: ['match type','匹配类型','匹配方式','关键词匹配类型','广告匹配类型'],
     clicks: ['clicks','点击量','点击次数','点击'],
     impressions: ['impressions','展示','展示量','展示次数','曝光量','曝光'],
     spend: ['spend','cost','花费','广告花费','支出'],
@@ -81,6 +83,12 @@ const KeywordAnalysis = (() => {
       }
       const rec={query};
       if (kind==='ads' && columns.meaning>=0) rec.meaning=String(cells[columns.meaning]??'').trim();
+      if (kind==='ads' && columns.matchType>=0) {
+        rec.matchType=String(cells[columns.matchType]??'').trim();
+        if (columns.target>=0 && columns.target!==columns.query) {
+          rec.target=String(cells[columns.target]??'').trim();
+        }
+      }
       const currency=String(cells[columns.currency]??'').trim().toUpperCase();
       if(currency) currencies.add(currency);
       for(const key of kind==='ads' ? additive : ['volume','place','category','meaning','priority','relevance']) {
@@ -130,6 +138,18 @@ const KeywordAnalysis = (() => {
       acos:ratio(sums.spend,sums.sales)
     };
   }
+  // Keep the targeting dimension until the match type has been selected.
+  function phraseTargets(ads) {
+    const targets = new Map();
+    for (const row of ads) {
+      if (!/^(?:phrase(?:match)?|(?:词组|短语)(?:匹配)?)$/.test(header(row.matchType))) continue;
+      const term = normalize(row.target);
+      if (!term || term==='-' || term==='—') continue;
+      if (!targets.has(term)) targets.set(term, []);
+      targets.get(term).push(row);
+    }
+    return Array.from(targets, ([term, rows])=>({term, rows:build([], rows)}));
+  }
   function advice(r,target,min) {
     const acos=ratio(r.spend,r.sales);
     if(r.orders===0 && r.clicks>=min && r.spend>0) return '复核否定词';
@@ -145,6 +165,6 @@ const KeywordAnalysis = (() => {
     if (row.orders>0) return '核对出单词与卖点';
     return '确认与产品的相关性';
   }
-  return {delimited,importRows,build,total,ratio,reportTotals,advice,normalize,listingAdvice};
+  return {delimited,importRows,build,total,ratio,reportTotals,phraseTargets,advice,normalize,listingAdvice};
 })();
 if(typeof module!=='undefined') module.exports=KeywordAnalysis;

@@ -96,10 +96,17 @@ const attributeCols = [
   ['term','属性词'], ['category','属性类型'], ['count','搜索词数'], ['impressions','展示'], ['clicks','点击'],
   ['spend','花费'], ['orders','订单'], ['sales','销售额'], ['cvr','CVR'], ['acos','ACOS'], ['delta','CVR差值（百分点）'], ['assessment','转化表现']
 ];
-const viewColumns = {ads:adsCols, listing:libCols, attributes:attributeCols};
+const phraseCols = [
+  ['term','关键词 / 词组'], ['assessment','转化表现'], ['cvr','CVR'], ['delta','差值（百分点）'],
+  ['clicks','点击'], ['orders','订单'], ['count','搜索词数'], ['spend','花费'], ['sales','销售额'],
+  ['acos','ACOS'], ['impressions','展示']
+];
+const viewColumns = {ads:adsCols, listing:libCols, attributes:attributeCols, phrases:phraseCols};
+function groupedView(name) { return name==='attributes' || name==='phrases'; }
 const tableHeaders = {...viewColumns, ads:[...adsCols, ['negativeCount','否词']]};
 const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','negativeCount','count','delta']);
 const sortState = {
+  phrases: {key:'clicks', direction:'descending'},
   attributes: {key:'clicks', direction:'descending'},
   ads: {key:'spend', direction:'descending'},
   listing: {key:'priority', direction:'ascending'}
@@ -157,7 +164,13 @@ function value(r,k){
   if(k==='cvr')return A.ratio(r.orders,r.clicks);
   return r[k]??null;
 }
-function cellValue(r,k){const val=value(r,k);if(view==='attributes' && ['cvr','acos'].includes(k))return attributePercent(val);if(['ctr','cvr','acos'].includes(k))return pct(val);return typeof val==='number'?fmt(val):val||'—';}
+function cellValue(r,k){
+  const val=value(r,k);
+  if(groupedView(view) && ['cvr','acos'].includes(k))return attributePercent(val);
+  if(view==='phrases' && k==='delta' && val!=null)return (val>0?'+':'')+val.toFixed(2);
+  if(['ctr','cvr','acos'].includes(k))return pct(val);
+  return typeof val==='number'?fmt(val):val||'—';
+}
 const rangeMetrics = {cvr:'CVR', acos:'ACOS', clicks:'点击次数'};
 const rangeInputs = Array.from($('metricFilters').querySelectorAll('input'));
 const rangeDrafts = new Map();
@@ -165,7 +178,7 @@ const asinFilters = new Map();
 function filterContext() { return product.id + '/' + view; }
 
 function restoreMetricFilters() {
-  const supported = view==='ads' || view==='attributes';
+  const supported = view==='ads' || groupedView(view);
   $('metricFilters').hidden = !supported;
   if (!supported) return;
   const draft = rangeDrafts.get(filterContext()) || {};
@@ -201,7 +214,7 @@ function withinRange(row, {metric,min,max}) {
   return amount+tolerance >= min && amount-tolerance <= max;
 }
 function setView(v){
-  if (view!==v && (v==='attributes' || view==='attributes')) $('query').value='';
+  if (view!==v && (groupedView(v) || groupedView(view))) $('query').value='';
   view=v;page=0;
   restoreMetricFilters();
   $('asinFilter').hidden = v!=='ads' && v!=='listing';
@@ -210,7 +223,10 @@ function setView(v){
   const inNegatives = v === 'negatives';
   const inAttributes = v === 'attributes';
   $('attributeTools').hidden = !inAttributes;
+  $('phraseTools').hidden = v!=='phrases';
+  $('filter').hidden=false;
   $('query').placeholder = inAttributes ? '搜索属性词或属性类型' : '搜索关键词或中文释义';
+  if (v==='phrases') $('query').placeholder='搜索关键词或词组';
   $('query').setAttribute('aria-label',$('query').placeholder);
   $('performanceView').hidden = inNegatives;
   $('negativeView').hidden = !inNegatives;
@@ -220,6 +236,8 @@ function setView(v){
   }
   if (inAttributes) {
     prepareAttributes();
+  } else if (v==='phrases') {
+    preparePhrases();
   } else {
     options($('filter'),[['',v==='ads'?'全部诊断':'全部位置'],...(v==='ads'?diagnoses:[...new Set(items.map(x=>x.place).filter(Boolean))]).map(x=>[x,x])]);
     if (v==='ads') $('filter').append(new Option('已匹配否词','matchedNegative'),new Option('尚未匹配否词','noNegative'));
@@ -232,19 +250,22 @@ function setView(v){
 function renderFilteredTotals(valid) {
   const footer = $('filteredTotals');
   footer.replaceChildren();
-  if (!valid || (view !== 'ads' && view !== 'attributes')) return;
+  if (!valid || (view !== 'ads' && !groupedView(view))) return;
 
-  const attributes = view === 'attributes';
-  const rows = attributes ? [...new Set(visible.flatMap(group=>group.rows))] : visible;
+  const rows = groupedView(view) ? [...new Set(visible.flatMap(group=>group.rows))] : visible;
   const totals = A.reportTotals(rows);
-  if (attributes) {
+  if (groupedView(view)) {
     const baseline = A.ratio(A.total(data.ads,'orders'),A.total(data.ads,'clicks'));
     totals.delta = totals.cvr!=null && baseline!=null ? totals.cvr-baseline : null;
+    if (view==='phrases') totals.count=new Set(rows.map(row=>A.normalize(row.query))).size;
   }
   const tr = el('tr');
   const label = el('th','筛选结果合计');
   label.scope = 'row';
-  label.append(el('small',attributes ? visible.length+' 个属性 · 搜索词去重' : totals.count+' 个搜索词'));
+  let summary=totals.count+' 个搜索词';
+  if (view==='attributes') summary=visible.length+' 个属性 · 搜索词去重';
+  if (view==='phrases') summary=visible.length+' 组 · '+totals.count+' 个搜索词';
+  label.append(el('small',summary));
   tr.append(label);
   for (const [field] of tableHeaders[view].slice(1)) {
     const metric = totals[field];
@@ -256,7 +277,12 @@ function renderFilteredTotals(valid) {
 }
 function drawTable(){
   const cols=viewColumns[view],filter=$('filter').value,q=A.normalize($('query').value);
-  const eligible=view==='attributes'?attributeRows:items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
+  let eligible;
+  if(view==='attributes') eligible=attributeRows;
+  else if(view==='phrases') eligible=phraseCandidates(q);
+  else eligible=items.filter(r=>view==='listing'||Object.hasOwn(r,'spend'));
+  const splitTerms=view==='phrases' && $('phraseSource').value==='search';
+  const phraseQuery=splitTerms ? NegativeMatching.tokens(q).join(' ') : q;
   const rules=view==='ads'?stored(groupKey(product,'negatives'),[]):[];
   const matchCache = new Map();
   function matchingRules(row) {
@@ -270,6 +296,11 @@ function drawTable(){
   visible=eligible.filter(row=>{
     if (!valid || !ranges.every(range=>withinRange(row,range))) return false;
     if (view==='attributes') return (!filter || row.category===filter) && A.normalize(row.term+' '+row.category).includes(q);
+    if (view==='phrases') {
+      if (filter && row.length!==Number(filter)) return false;
+      if (!q || !splitTerms) return row.term.includes(q);
+      return Boolean(phraseQuery) && (' '+row.term+' ').includes(' '+phraseQuery+' ');
+    }
     if (asinMode !== 'all') {
       const isAsin = A.normalize(row.query).startsWith('b0');
       if (isAsin !== (asinMode === 'only')) return false;
@@ -281,6 +312,7 @@ function drawTable(){
     if (filter==='noNegative') return matchingRules(row).length===0;
     return classify(row)===filter;
   });
+  if (view==='phrases') visible=filterPerformance(visible);
   const {key,direction} = sortState[view];
   const factor = direction === 'ascending' ? 1 : -1;
   const sortValues = new Map(visible.map(row=>[row,key === 'negativeCount' ? matchingRules(row).length : value(row,key)]));
@@ -294,9 +326,13 @@ function drawTable(){
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
   updateSortIndicators();
   renderFilteredTotals(valid);
-  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='term' && view==='attributes'){
+  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='term' && groupedView(view)){
         const button=el('button',r.term,'textbtn');button.type='button';
-        button.title='查看匹配的搜索词';button.onclick=()=>openAttributeDetails(r);cell.append(button);
+        button.title='查看匹配的搜索词';button.onclick=()=>openGroupDetails(r);cell.append(button);
+      }else if (view==='phrases' && k==='assessment'){
+        const tag=el('span',r.assessment,'phrase-tag');
+        tag.dataset.performance=r.assessment;
+        cell.append(tag);
       }else if(k==='action')cell.append(el('span',cellValue(r,k),'tag'));else cell.textContent=cellValue(r,k);row.append(cell);});
     if (view === 'ads') {
       const cell=el('td'), button=el('button','添加否词','textbtn');
@@ -312,12 +348,13 @@ function drawTable(){
     return row;}));
   if(!visible.length){
     const row=el('tr');
-    const emptyText = view==='attributes' ? attributeEmptyMessage(eligible.length) :
+    const emptyText = view==='phrases' ? phraseEmptyMessage() : view==='attributes' ? attributeEmptyMessage(eligible.length) :
       (eligible.length?'没有符合条件的关键词。':(view==='ads'?'导入该产品的广告报告后可查看广告表现。':'导入该产品的词库后可查看关键词。'));
     const cell=el('td',valid ? emptyText : '请修正上方的指标范围。','empty');
     cell.colSpan=tableHeaders[view].length;row.append(cell);$('tbody').append(row);
   }
-  $('count').textContent=visible.length+(view==='attributes'?' 个属性':' 个词')+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
+  const unit=view==='phrases'?' 组':view==='attributes'?' 个属性':' 个词';
+  $('count').textContent=visible.length+unit+' · 第 '+(page+1)+' / '+(last+1)+' 页';$('prev').disabled=page===0;$('next').disabled=page===last;$('export').disabled=!visible.length;
 }
 function refresh(){items=A.build(data.library,data.ads);showMetrics();setView(view);}
 function csvFile(name,rows){
@@ -331,12 +368,18 @@ $('export').onclick=()=>{
   const rows=visible.map(row=>[product.name,...cols.map(([key])=>{
     const val=value(row,key);
     if (key==='delta' && val!=null) return Number(val.toFixed(2));
-    return val!=null && ['ctr','acos','cvr'].includes(key)?(view==='attributes'?attributePercent(val):pct(val)):val;
+    return val!=null && ['ctr','acos','cvr'].includes(key)?(groupedView(view)?attributePercent(val):pct(val)):val;
   })]);
   const filename=product.name.replaceAll('/','-');
-  csvFile(filename+'-'+({ads:'广告表现',listing:'Listing词库',attributes:'属性分析'}[view])+'.csv',[['产品分组',...cols.map(c=>c[1])],...rows]);
+  const title={ads:'广告表现',listing:'Listing词库',attributes:'属性分析',phrases:'词组转化-'+$('phraseSource').selectedOptions[0].text}[view];
+  const headers=['产品分组',...cols.map(c=>c[1])];
+  if(view==='phrases'){
+    headers.push('产品广告平均 CVR','分析方式');
+    for(const row of rows)row.push(attributePercent(phraseBaseline),$('phraseSource').selectedOptions[0].text);
+  }
+  csvFile(filename+'-'+title+'.csv',[headers,...rows]);
 };
-$('template').onclick=()=>csvFile('导入模板-'+$('kind').value+'.csv',[$('kind').value==='ads'?['Customer Search Term','Impressions','Clicks','Spend','7 Day Total Orders (#)','7 Day Total Sales','Currency']:['关键词（站点原文）','中文释义','关键词分类','优先级','搜索量','Listing 建议位置']]);
+$('template').onclick=()=>csvFile('导入模板-'+$('kind').value+'.csv',[$('kind').value==='ads'?['Customer Search Term','Impressions','Clicks','Spend','7 Day Total Orders (#)','7 Day Total Sales','Currency','Targeting','Match Type']:['关键词（站点原文）','中文释义','关键词分类','优先级','搜索量','Listing 建议位置']]);
 $('openImport').onclick=()=>{$('importHeading').textContent='导入数据 · '+product.name;$('importError').textContent='';$('importDialog').showModal();};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('settings').onclick=()=>{$('settingsHeading').textContent='分析设置 · '+product.name;$('target').value=prefs.target;$('minClicks').value=prefs.min;$('settingsDialog').showModal();};
@@ -417,7 +460,7 @@ function selectProduct(next) {
   save(prefix+'.selected', next.id);
   data=loadGroup(next);
   prefs=stored(groupKey(next,'settings'),oldPrefs);
-  if (view !== 'negatives' && view !== 'attributes') view=data.ads.length?'ads':'listing';
+  if (view !== 'negatives' && !groupedView(view)) view=data.ads.length?'ads':'listing';
   fileVersion++;
   $('applyImport').disabled=false;
   $('importForm').reset();

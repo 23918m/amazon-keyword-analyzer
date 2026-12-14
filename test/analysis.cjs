@@ -66,3 +66,38 @@ assert.deepEqual(A.reportTotals(footerRows), {
 assert.equal(A.reportTotals([{clicks:null,orders:1}]).cvr,null);
 assert.equal(A.reportTotals([]).clicks,0);
 assert.equal(A.reportTotals([]).acos,null);
+
+// A search term may appear under several targets and match types.
+const phraseAds=A.importRows([
+  ['Targeting','Match Type','Customer Search Term','Clicks','7 Day Total Orders (#)'],
+  ['Power Strip','PHRASE','black strip',10,1],
+  ['POWER  STRIP','phrase','Black strip',30,2],
+  ['Power Strip','EXACT','black strip',200,90],
+  ['black','PHRASE','black strip',20,1],
+  ['Power Strip','NEGATIVE_PHRASE','black strip',50,2]
+],'ads').rows;
+const targets=A.phraseTargets(phraseAds);
+assert.equal(targets.length,2);
+assert.equal(targets[0].term,'power strip');
+assert.equal(targets[0].rows.length,1);
+assert.equal(A.reportTotals(targets[0].rows).cvr,7.5);
+assert.equal(A.reportTotals(targets[1].rows).clicks,20);
+assert.equal(A.phraseTargets(chineseReport.rows).length,0);
+const chineseMatch=A.importRows([
+  ['投放关键词','匹配类型','客户搜索词','点击','广告订单'],
+  ['usb strip','词组匹配','metal usb strip',30,3]
+],'ads');
+assert.equal(A.phraseTargets(chineseMatch.rows)[0].term,'usb strip');
+
+const matching=require('../negative-matching.js');
+const split=matching.searchPhrases([
+  {query:'power-strip power strip',clicks:40,orders:2},
+  {query:'Power Strip with usb',clicks:10,orders:2},
+  {query:'power wall strip',clicks:20,orders:1},
+  {query:'power strips',clicks:50,orders:0},
+  {query:'B0TEST',clicks:5,orders:1}
+]);
+const powerStrip=split.find(group=>group.term==='power strip');
+assert.equal(powerStrip.rows.length,2);
+assert.equal(A.reportTotals(powerStrip.rows).cvr,8);
+assert.equal(split.some(group=>group.term==='b0test'),false);

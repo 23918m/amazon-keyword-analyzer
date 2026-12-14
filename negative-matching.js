@@ -43,6 +43,24 @@ const NegativeMatching = (() => {
     recognize(query, found);
     return [...found.values()].map(attribute => attribute.term);
   }
+  function searchPhrases(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      if (normalize(row.query).startsWith('b0')) continue;
+      const parts = tokens(row.query);
+      const seen = new Set();
+      for (let start=0; start<parts.length; start++) {
+        for (let length=1; length<=4 && start+length<=parts.length; length++) {
+          const term = parts.slice(start,start+length).join(' ');
+          if (seen.has(term)) continue;
+          seen.add(term);
+          if (!groups.has(term)) groups.set(term,{term,length,rows:[]});
+          groups.get(term).rows.push(row);
+        }
+      }
+    }
+    return [...groups.values()];
+  }
   function attributeGroups(rows, customTerms = []) {
     const recognized = new Map();
     for (const row of rows) recognize(row.query, recognized);
@@ -85,6 +103,6 @@ const NegativeMatching = (() => {
       .map(({term,count,clicks,orders,spend,cvr}) => ({term,count,clicks,orders,spend,cvr}))
       .sort((a,b) => a.cvr-b.cvr || b.clicks-a.clicks);
   }
-  return {tokens,key,matches,totals,attributes,attributeGroups,candidates};
+  return {tokens,key,matches,totals,attributes,attributeGroups,searchPhrases,candidates};
 })();
 if (typeof module !== 'undefined') module.exports = NegativeMatching;

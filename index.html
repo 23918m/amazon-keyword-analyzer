@@ -1,13 +1,25 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script><script defer src="phrase-ui.js"></script></head>
 <body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><button class="light" id="openImport">导入数据</button></div></header>
 <main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p><div id="reportStorage" hidden><span class="caption" id="reportStatus" role="status"></span> <a id="originalFile" href="/reports/4000j-switches/original.xlsx" download>下载恢复原表</a> <button type="button" class="textbtn" id="openBackups">云端备份</button></div></div><button id="settings" class="outline">分析设置</button></section>
 <section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
 <div class="panels"><section class="panel"><div class="paneltitle"><h2>广告花费分布</h2><span>前 5 个搜索词</span></div><div id="bars"></div></section><section class="panel"><div class="paneltitle"><h2>投放诊断</h2><span id="criteria"></span></div><div id="actions"></div></section></div>
-<section class="detail"><div class="detailhead"><h2>关键词明细</h2><button id="export" class="outline">导出 CSV</button></div>
-<div class="tabbar" aria-label="分析视图"><button data-view="ads" class="tab" aria-pressed="true">广告表现</button><button data-view="listing" class="tab" aria-pressed="false">Listing 词库</button><button data-view="attributes" class="tab" aria-pressed="false">属性分析</button><button data-view="negatives" class="tab" aria-pressed="false">否词库</button></div>
+<section class="detail" id="phrases"><div class="detailhead"><h2>关键词明细</h2><button id="export" class="outline">导出 CSV</button></div>
+<div class="tabbar" aria-label="分析视图"><button data-view="ads" class="tab" aria-pressed="true">广告表现</button><button data-view="listing" class="tab" aria-pressed="false">Listing 词库</button><button data-view="attributes" class="tab" aria-pressed="false">属性分析</button><button data-view="phrases" class="tab" aria-pressed="false">词组转化</button><button data-view="negatives" class="tab" aria-pressed="false">否词库</button></div>
 <div id="performanceView">
+<section id="phraseTools" hidden aria-label="词组转化分析">
+  <div class="phrase-basis">
+    <select id="phraseSource" aria-label="分析方式">
+      <option value="search">搜索词拆分</option>
+      <option value="target">广告词组匹配</option>
+    </select>
+    <strong id="phraseBaseline"></strong>
+    <span class="caption" id="phraseThreshold"></span>
+  </div>
+  <p class="caption" id="phraseNote"></p>
+  <div id="phraseStats" role="group" aria-label="按转化表现筛选"></div>
+</section>
 <div id="attributeTools" hidden>
   <p class="caption" id="attributeBasis"></p>
   <p class="caption">按搜索词原文中的连续词组统计。同一搜索词可计入多个属性，逐属性数据不能相加作为产品总量。</p>
@@ -79,5 +91,5 @@
 <p class="error" role="alert" id="negativeError"></p>
 <button type="submit" class="primary" id="saveNegative">保存到本产品否词库</button>
 </form></dialog>
-<dialog id="settingsDialog"><form id="settingsForm"><div class="modalhead"><h2 id="settingsHeading">分析设置</h2><button type="button" class="close" aria-label="关闭">×</button></div><label>目标 ACOS（%）<input required id="target" type="number" min="0.1" step="0.1"></label><label>否词复核的最低点击量<input required id="minClicks" type="number" min="1" step="1"></label><p>此门槛用于复核有花费但零订单的搜索词，以及转化率低于本产品整体的属性。请结合产品相关性判断是否否定。</p><button class="primary">保存设置</button></form></dialog>
+<dialog id="settingsDialog"><form id="settingsForm"><div class="modalhead"><h2 id="settingsHeading">分析设置</h2><button type="button" class="close" aria-label="关闭">×</button></div><label>目标 ACOS（%）<input required id="target" type="number" min="0.1" step="0.1"></label><label>转化分析与否词复核的最低点击量<input required id="minClicks" type="number" min="1" step="1"></label><p>低于门槛的关键词和词组会标记为样本不足。此门槛也用于属性分析和否词复核。请结合产品相关性判断是否否定。</p><button class="primary">保存设置</button></form></dialog>
 </body></html>

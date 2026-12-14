@@ -44,9 +44,12 @@ function prepareAttributes() {
   }
   $('customAttribute').value='';
 }
-function openAttributeDetails(group) {
+function openGroupDetails(group) {
   $('attributeHeading').textContent=product.name+' · '+group.term;
   $('attributeSummary').textContent=group.count+' 个匹配搜索词 · '+fmt(group.clicks)+' 次点击 · '+fmt(group.orders)+' 单 · CVR '+attributePercent(group.cvr)+' · ACOS '+attributePercent(A.ratio(group.spend,group.sales));
+  if (view==='phrases') {
+    $('attributeSummary').textContent+=' · '+group.assessment+'（产品平均 '+attributePercent(phraseBaseline)+'）';
+  }
   const body=$('attributeMatches');
   const rows=[...group.rows].sort((a,b)=>(b.clicks??-1)-(a.clicks??-1));
   body.replaceChildren(...rows.map(row=>{
@@ -66,7 +69,8 @@ function openAttributeDetails(group) {
   review.textContent=existing?'查看已保存的词组否定':'复核词组否定';
   review.onclick=()=>{
     $('attributeDialog').close();
-    openNegative({term:group.term,type:'phrase',reason:group.assessment==='低于整体'?'属性转化偏低':'',existing});
+    const lowConversion=['低于整体','低转化'].includes(group.assessment);
+    openNegative({term:group.term,type:'phrase',reason:lowConversion?'属性转化偏低':'',existing});
   };
   $('attributeDialog').showModal();
 }
@@ -77,7 +81,7 @@ $('customAttributeForm').onsubmit=event=>{
   const id=NegativeMatching.key(term,'phrase');
   const key=groupKey(product,'attributes'),custom=stored(key,[]);
   const known=attributeRows.find(group=>NegativeMatching.key(group.term,'phrase')===id);
-  if (known) {openAttributeDetails(known);return;}
+  if (known) {openGroupDetails(known);return;}
   const saved=save(key,[...custom,term]);
   setView('attributes');
   $('query').value=term;
