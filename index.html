@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script><script defer src="phrase-ui.js"></script></head>
-<body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><button class="light" id="openImport">导入数据</button></div></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="sellersprite.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="sellersprite-ui.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script><script defer src="phrase-ui.js"></script></head>
+<body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><div class="import-actions"><button class="seller-button" id="openSeller">卖家精灵</button><button class="light" id="openImport">导入数据</button></div></div></header>
 <main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p><div id="reportStorage" hidden><span class="caption" id="reportStatus" role="status"></span> <a id="originalFile" href="/reports/4000j-switches/original.xlsx" download>下载恢复原表</a> <button type="button" class="textbtn" id="openBackups">云端备份</button></div></div><button id="settings" class="outline">分析设置</button></section>
 <section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
@@ -67,13 +67,29 @@
 <button class="textbtn" id="olderBackups" hidden>加载更早的备份</button>
 <div class="modalfoot"><a id="downloadBackup" download>下载完整备份</a><button class="outline" id="restoreBackup">恢复所选版本</button></div>
 <p class="caption" id="backupStatus" role="status"></p></dialog>
-<dialog id="importDialog"><form id="importForm"><div class="modalhead"><h2 id="importHeading">导入分析数据</h2><button type="button" class="close" aria-label="关闭">×</button></div><p>导入当前产品的报告。同类数据会被替换。混合报告可添加「产品分组」列，工具只读取当前组的行。请使用同一站点、币种和周期。</p>
+<dialog id="importDialog"><form id="importForm"><div class="modalhead"><h2 id="importHeading">导入分析数据</h2><button type="button" class="close" aria-label="关闭">×</button></div><p id="importNote">导入当前产品的报告。同类数据会被替换。混合报告可添加「产品分组」列，工具只读取当前组的行。请使用同一站点、币种和周期。</p>
+<p id="sellerFileNote" hidden>导入卖家精灵的关键词挖掘或反查表。请包含关键词，另加月搜索量或 ABA 周排名。数据将合并到当前产品的 Listing 词库。</p>
 <p id="privateImportNote" class="caption" hidden>导入后将保存到本产品的私有云，并保留历史备份。</p>
-<label>数据类型<select id="kind"><option value="ads">广告搜索词报告</option><option value="library">Listing 关键词库</option></select></label>
+<label>数据类型<select id="kind"><option value="ads">广告搜索词报告</option><option value="library">Listing 关键词库</option><option value="sellersprite">卖家精灵导出表（合并到词库）</option></select></label>
 <label>选择文件（XLSX、CSV、TSV）<input type="file" id="file" accept=".xlsx,.csv,.tsv,.txt"></label>
 <label id="sheetLabel" hidden>工作表<select id="sheet"></select></label>
 <label>或从 Excel 粘贴含表头的数据<textarea id="paste" rows="4" placeholder="关键词　点击量　花费　订单数　销售额"></textarea></label>
 <div class="modalfoot"><button type="button" class="textbtn" id="template">下载对应 CSV 模板</button><button class="primary" id="applyImport">导入并分析</button></div><p class="error" role="alert" id="importError"></p></form></dialog>
+<dialog id="sellerDialog" aria-labelledby="sellerHeading">
+  <div class="ss-title"><h2 id="sellerHeading">卖家精灵自动同步</h2><button type="button" id="sellerClose" aria-label="关闭">×</button></div>
+  <p id="sellerStatus" role="status"></p>
+  <form id="sellerForm" autocomplete="off">
+    <div class="ss-label"><label for="sellerKey">API 密钥</label><a href="https://open.sellersprite.com/app/list" target="_blank" rel="noopener noreferrer">获取卖家精灵 API 密钥</a></div>
+    <input id="sellerKey" type="password" maxlength="512" autocomplete="off" spellcheck="false">
+    <p>密钥由本站服务端加密保存，不会写进报表或备份。仅向卖家精灵发送查询所需的站点、核心词或 ASIN。</p>
+    <button id="sellerMatch" type="button" hidden>从「位次」匹配美国站 ASIN</button>
+    <div class="ss-head"><span>产品分组</span><span>关键词挖掘</span><span>排名反查</span></div>
+    <section id="sellerGroups" aria-label="选择要同步的产品"></section>
+    <p>美国站。填写 ASIN 才能获取商品自然排名和广告排名。每个核心词取前 50 个词，每个 ASIN 取前 100 个流量词。排名取自近 30 天内卖家精灵采集的搜索结果，部分词可能没有排名。</p>
+    <p id="sellerCost"></p>
+    <div class="ss-footer"><button id="sellerDisconnect" type="button" hidden>断开连接</button><button id="sellerSave" type="submit" disabled>连接并自动导入</button></div>
+  </form>
+</dialog>
 <dialog id="attributeDialog" aria-labelledby="attributeHeading"><div class="modalhead"><h2 id="attributeHeading">属性明细</h2><button type="button" class="close" aria-label="关闭">×</button></div>
 <p id="attributeSummary"></p><div class="tablewrap attribute-drill"><table><thead><tr><th>搜索词</th><th>点击</th><th>订单</th><th>花费</th><th>销售额</th><th>CVR</th><th>ACOS</th></tr></thead><tbody id="attributeMatches"></tbody></table></div>
 <button type="button" class="outline" id="attributeNegative">复核词组否定</button></dialog>

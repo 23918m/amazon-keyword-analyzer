@@ -10,6 +10,8 @@ const KeywordAnalysis = (() => {
     orders: ['orders','广告订单','订单数','订单量','订单'],
     sales: ['sales','广告销售额','销售额'],
     volume: ['搜索量','月搜索量','search volume','monthly search volume','search query volume'],
+    abaRank: ['ABA 周排名','ABA weekly rank'],
+    organic: ['自然排名'], paid: ['广告排名'], rankAsin: ['排名 ASIN'], rankDate: ['排名提取日期'],
     place: ['Listing 建议位置','listing位置','listing placement','建议位置'],
     category: ['关键词分类','词类','category'], priority: ['优先级','priority'],
     meaning: ['中文释义','中文翻译','释义','translation'], relevance: ['相关性','relevance'],
@@ -89,6 +91,13 @@ const KeywordAnalysis = (() => {
           rec.target=String(cells[columns.target]??'').trim();
         }
       }
+      if (kind==='library' && columns.abaRank>=0) rec.abaRank=parseNumber(cells[columns.abaRank],'ABA 周排名',i+1) || null;
+      if (kind==='library' && columns.rankAsin>=0 && cells[columns.rankAsin]) {
+        rec.rankAsin=String(cells[columns.rankAsin]).trim().toUpperCase();
+        rec.rankDate=String(cells[columns.rankDate]??'').trim();
+        if (!/^[A-Z0-9]{10}$/.test(rec.rankAsin)) throw Error('第 '+(i+1)+' 行的排名 ASIN 无效。');
+        for (const field of ['organic','paid']) rec[field]=parseNumber(cells[columns[field]],field,i+1) || null;
+      }
       const currency=String(cells[columns.currency]??'').trim().toUpperCase();
       if(currency) currencies.add(currency);
       for(const key of kind==='ads' ? additive : ['volume','place','category','meaning','priority','relevance']) {
@@ -111,7 +120,10 @@ const KeywordAnalysis = (() => {
     }
     for(const rec of library) {
       const x=entry(rec);
-      for(const k of ['meaning','category','priority','volume','place','relevance']) if(rec[k]!=null && rec[k]!=='') x[k]=rec[k];
+      if (rec.rankAsin) {
+        for (const field of ['organic','paid','organicTime','paidTime']) delete x[field];
+      }
+      for(const k of ['meaning','category','priority','volume','abaRank','organic','paid','rankAsin','rankDate','organicTime','paidTime','place','relevance']) if(rec[k]!=null && rec[k]!=='') x[k]=rec[k];
     }
     for(const rec of ads) {
       const x=entry(rec);

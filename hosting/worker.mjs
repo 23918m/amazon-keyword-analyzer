@@ -39,6 +39,7 @@ async function reportResponse(request, env, file) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith('/sellersprite/')) return handleSellerSprite(request,env,path);
     if (path.startsWith('/cloud/')) return handleCloud(request,env,path);
     if (path.startsWith(root)) {
       try { return await reportResponse(request,env,path.slice(root.length)); }

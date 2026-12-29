@@ -91,7 +91,7 @@ function showMetrics(){
   $('actions').replaceChildren(...diagnoses.map(s=>{const b=el('button',s,'diagnosis');b.append(el('b',terms.filter(x=>classify(x)===s).length));b.onclick=()=>{setView('ads');$('query').value='';$('filter').value=s;drawTable();$('tbody').closest('section').scrollIntoView({block:'start'});};return b;}));
 }
 const adsCols=[['query','搜索词'],['impressions','展示'],['clicks','点击'],['spend','花费'],['orders','订单'],['sales','销售额'],['ctr','CTR'],['cvr','CVR'],['acos','ACOS'],['action','投放诊断']];
-const libCols=[['query','关键词'],['meaning','中文释义'],['category','词类'],['priority','优先级'],['volume','搜索量'],['place','Listing 建议位置'],['orders','广告订单'],['listingAction','优化建议']];
+const libCols=[['query','关键词'],['meaning','中文释义'],['category','词类'],['priority','优先级'],['volume','搜索量'],['organic','自然排名'],['paid','广告排名'],['rankAsin','排名 ASIN'],['rankDate','排名提取日期'],['abaRank','ABA 周排名'],['place','Listing 建议位置'],['orders','广告订单'],['listingAction','优化建议']];
 const attributeCols = [
   ['term','属性词'], ['category','属性类型'], ['count','搜索词数'], ['impressions','展示'], ['clicks','点击'],
   ['spend','花费'], ['orders','订单'], ['sales','销售额'], ['cvr','CVR'], ['acos','ACOS'], ['delta','CVR差值（百分点）'], ['assessment','转化表现']
@@ -104,7 +104,7 @@ const phraseCols = [
 const viewColumns = {ads:adsCols, listing:libCols, attributes:attributeCols, phrases:phraseCols};
 function groupedView(name) { return name==='attributes' || name==='phrases'; }
 const tableHeaders = {...viewColumns, ads:[...adsCols, ['negativeCount','否词']]};
-const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','negativeCount','count','delta']);
+const numericColumns = new Set(['impressions','clicks','spend','orders','sales','ctr','cvr','acos','volume','abaRank','organic','paid','negativeCount','count','delta']);
 const sortState = {
   phrases: {key:'clicks', direction:'descending'},
   attributes: {key:'clicks', direction:'descending'},
@@ -326,7 +326,10 @@ function drawTable(){
   const last=Math.max(0,Math.ceil(visible.length/20)-1);page=Math.min(last,page);
   updateSortIndicators();
   renderFilteredTotals(valid);
-  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if(k==='term' && groupedView(view)){
+  $('tbody').replaceChildren(...visible.slice(page*20,page*20+20).map(r=>{const row=el('tr');cols.forEach(([k])=>{const cell=el('td');if ((k==='organic' || k==='paid') && r[k+'Time']>0) {
+        cell.title='卖家精灵采集时间（北京时间）'+new Date(r[k+'Time']).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'});
+      }
+      if(k==='term' && groupedView(view)){
         const button=el('button',r.term,'textbtn');button.type='button';
         button.title='查看匹配的搜索词';button.onclick=()=>openGroupDetails(r);cell.append(button);
       }else if (view==='phrases' && k==='assessment'){
@@ -379,8 +382,16 @@ $('export').onclick=()=>{
   }
   csvFile(filename+'-'+title+'.csv',[headers,...rows]);
 };
-$('template').onclick=()=>csvFile('导入模板-'+$('kind').value+'.csv',[$('kind').value==='ads'?['Customer Search Term','Impressions','Clicks','Spend','7 Day Total Orders (#)','7 Day Total Sales','Currency','Targeting','Match Type']:['关键词（站点原文）','中文释义','关键词分类','优先级','搜索量','Listing 建议位置']]);
-$('openImport').onclick=()=>{$('importHeading').textContent='导入数据 · '+product.name;$('importError').textContent='';$('importDialog').showModal();};
+$('template').onclick=()=>csvFile('导入模板-'+$('kind').value+'.csv',[$('kind').value==='sellersprite'?['关键词','关键词翻译','月搜索量','ABA 周排名']:$('kind').value==='ads'?['Customer Search Term','Impressions','Clicks','Spend','7 Day Total Orders (#)','7 Day Total Sales','Currency','Targeting','Match Type']:['关键词（站点原文）','中文释义','关键词分类','优先级','搜索量','Listing 建议位置']]);
+function updateImportType() {
+  const seller=$('kind').value==='sellersprite';
+  $('importNote').hidden=seller;
+  $('sellerFileNote').hidden=!seller;
+  $('paste').placeholder=seller?'关键词　关键词翻译　月搜索量　ABA 周排名':'关键词　点击量　花费　订单数　销售额';
+  $('applyImport').textContent=seller?'合并到词库':'导入并分析';
+}
+$('kind').onchange=updateImportType;
+$('openImport').onclick=()=>{updateImportType();$('importHeading').textContent='导入数据 · '+product.name;$('importError').textContent='';$('importDialog').showModal();};
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('settings').onclick=()=>{$('settingsHeading').textContent='分析设置 · '+product.name;$('target').value=prefs.target;$('minClicks').value=prefs.min;$('settingsDialog').showModal();};
 $('settingsForm').onsubmit=e=>{e.preventDefault();prefs={target:Number($('target').value),min:Number($('minClicks').value)};const saved=save(groupKey(product,'settings'),prefs);$('settingsDialog').close();refresh();message(saved?'已更新分析设置。':'设置已更新，本次浏览有效。');};
@@ -419,7 +430,7 @@ $('file').onchange=async()=>{
     const sheets=await readXlsxFile(f,{getSheets:true});
     if(version!==fileVersion)return;
     options($('sheet'),sheets.map(s=>[s.name,s.name]));
-    if(sheets.some(s=>s.name==='关键词库')){$('sheet').value='关键词库';$('kind').value='library';}
+    if($('kind').value!=='sellersprite' && sheets.some(s=>s.name==='关键词库')){$('sheet').value='关键词库';$('kind').value='library';}
     $('sheetLabel').hidden=false;
   }catch{if(version===fileVersion)$('importError').textContent='无法读取 Excel 工作簿。请检查文件或改用 CSV。';}
   finally{if(version===fileVersion)$('applyImport').disabled=false;}
@@ -434,18 +445,22 @@ $('importForm').onsubmit=async e=>{
     let matrix;
     if(f&&/\.xlsx$/i.test(f.name))matrix=await readXlsxFile(f,{sheet:$('sheet').value||1});
     else matrix=A.delimited(f?await f.text():$('paste').value);
-    if (version!==fileVersion || group!==product) return;
-    const parsed=A.importRows(matrix,kind,group);
-    const record={rows:parsed.rows,name:f?.name||'粘贴数据',currency:parsed.currency};
+    if (version!==fileVersion || group!==product || kind!==$('kind').value) return;
+    const seller=kind==='sellersprite';
+    const destination=seller?'library':kind;
+    const parsed=seller?SellerSprite.parse(matrix,group):A.importRows(matrix,kind,group);
+    const merged=seller?SellerSprite.merge(data.library,parsed.rows):null;
+    const record={rows:merged?.rows??parsed.rows,name:(seller?'卖家精灵 · ':'')+(f?.name||'粘贴数据'),currency:parsed.currency};
     const toWebsite=cloud.enabled;
-    if(toWebsite)await cloud.write(group.id+'.'+kind,record);
-    const persisted=saveLocal(groupKey(group,kind),record);
+    if(toWebsite)await cloud.write(group.id+'.'+destination,record);
+    const persisted=saveLocal(groupKey(group,destination),record);
     if (version!==fileVersion || group!==product) return;
     data=loadGroup(group);
     view=kind==='ads'?'ads':'listing';$('query').value='';refresh();$('importDialog').close();
     $('importForm').reset();$('sheetLabel').hidden=true;
     const skipped=parsed.skipped?'，跳过其他或未标记分组的 '+parsed.skipped+' 行':'';
-    message(group.name+' 已导入 '+parsed.rows.length+' 行'+skipped+'。'+(toWebsite?'已保存到此私有网站。':(persisted?'已保存到此浏览器。':'浏览器未能保存，本次浏览仍可分析和导出。')));
+    const summary=merged?' 新增 '+merged.added+' 个词，更新 '+merged.updated+' 个词':' 已导入 '+parsed.rows.length+' 行';
+    message(group.name+summary+skipped+'。'+(toWebsite?'已保存到此私有网站。':(persisted?'已保存到此浏览器。':'浏览器未能保存，本次浏览仍可分析和导出。')));
   }catch(err){if(version===fileVersion)$('importError').textContent=err.message||'导入失败，请检查文件。';}
   finally{if(version===fileVersion)$('applyImport').disabled=false;}
 };
@@ -482,7 +497,27 @@ function addProductButton(group) {
 }
 for(const group of groups)addProductButton(group);
 refresh();
+const sellerSync=cloud.enabled ? connectSellerSprite({
+  products:()=>productGroups.map(g=>({...g,key:g.id,market:'US'})),
+  seed:group=>group.terms[0][0],
+  syncCloud:async()=>{
+    const remote=await cloud.request('state');
+    for (const group of productGroups) {
+      const name=group.id+'.library', hash=remote.records[name], base=cloud.versions[name];
+      if (!hash || hash===base || cloud.chains.has(name)) continue;
+      const record=await cloud.request('data/'+hash);
+      if (cloud.versions[name]!==base || cloud.chains.has(name)) continue;
+      cloud.versions[name]=hash;
+      cloud.values.set(name,record);
+      if(saveLocal(groupKey(group,'library'),record)) cloud.mark(name,hash);
+    }
+    data=loadGroup(product);
+    refresh();
+  },
+  notify:message
+}) : null;
 if(cloud.enabled)startCloud();
+else $('openSeller').onclick=()=>{ $('kind').value='sellersprite'; $('openImport').click(); };
 
 async function startCloud(){
   $('reportStorage').hidden=false;
@@ -504,6 +539,7 @@ async function startCloud(){
     data=loadGroup(product);prefs=stored(groupKey(product,'settings'),oldPrefs);
     if(!explicitView && !['negatives','attributes'].includes(view))view=data.ads.length?'ads':'listing';
     refresh();
+    sellerSync.start();
   }catch(err){cloud.status('云端同步未完成。请确认登录账号并刷新重试。 '+err.message);}
   finally{for(const section of sections)section.inert=false;}
 }
