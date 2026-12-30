@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="sellersprite.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="seller-checks.js"></script><script defer src="sellersprite-ui.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script><script defer src="phrase-ui.js"></script></head>
-<body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><div class="import-actions"><button class="seller-button" id="openSellerChecks" type="button" hidden>收录核对</button><button class="seller-button" id="openSeller">卖家精灵</button><button class="light" id="openImport">导入数据</button></div></div></header>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b3b"><title>词析 · 亚马逊关键词分析</title><link rel="stylesheet" href="style.css"><script defer src="vendor/read-excel-file.min.js"></script><script defer src="analysis.js"></script><script defer src="sellersprite.js"></script><script defer src="products.js"></script><script defer src="negative-matching.js"></script><script defer src="cloud.js"></script><script defer src="sellersprite-ui.js"></script><script defer src="app.js"></script><script defer src="negative-ui.js"></script><script defer src="attribute-ui.js"></script><script defer src="phrase-ui.js"></script></head>
+<body><header><div class="bar"><div class="brand"><i class="mark" aria-hidden="true"><b></b><b></b><b></b></i><strong>词析</strong><small>Keyword Studio</small></div><div class="import-actions"><button class="seller-button" id="openSeller">卖家精灵</button><button class="light" id="openImport">导入数据</button></div></div></header>
 <main><section class="intro"><div><p class="eyebrow">KEYWORD ANALYSIS</p><h1>亚马逊关键词分析</h1><p class="caption" id="source"></p><div id="reportStorage" hidden><span class="caption" id="reportStatus" role="status"></span> <a id="originalFile" href="/reports/4000j-switches/original.xlsx" download>下载恢复原表</a> <button type="button" class="textbtn" id="openBackups">云端备份</button></div></div><button id="settings" class="outline">分析设置</button></section>
 <section class="product-panel" aria-labelledby="product-heading"><h2 id="product-heading">产品分组</h2><div id="products" role="group" aria-label="选择产品"></div></section>
 <section id="metrics" aria-label="整体表现"></section>
@@ -75,36 +75,6 @@
 <label id="sheetLabel" hidden>工作表<select id="sheet"></select></label>
 <label>或从 Excel 粘贴含表头的数据<textarea id="paste" rows="4" placeholder="关键词　点击量　花费　订单数　销售额"></textarea></label>
 <div class="modalfoot"><button type="button" class="textbtn" id="template">下载对应 CSV 模板</button><button class="primary" id="applyImport">导入并分析</button></div><p class="error" role="alert" id="importError"></p></form></dialog>
-<dialog id="sellerChecks" aria-labelledby="checkHeading">
-  <div class="ss-title">
-    <h2 id="checkHeading">关键词收录核对</h2>
-    <button type="button" id="checkClose" aria-label="关闭">×</button>
-  </div>
-  <p id="checkStatus" role="status"></p>
-  <p class="sc-note">按完整关键词匹配卖家精灵近 30 天采集的流量词，每个 ASIN 最多 100 个。这里显示历史排名，未查到不代表亚马逊未收录。</p>
-  <div id="checkReport" hidden>
-    <div class="sc-tools">
-      <select id="checkGroup" aria-label="按产品筛选"></select>
-      <input id="checkTerm" type="search" maxlength="200" placeholder="输入完整关键词，精确核对" aria-label="输入完整关键词，精确核对" autocomplete="off">
-    </div>
-    <div class="sc-stats" role="group" aria-label="按核对结果筛选，重复点击取消">
-      <button id="check-organic" type="button"></button>
-      <button id="check-paid" type="button"></button>
-      <button id="check-unranked" type="button"></button>
-      <button id="check-missing" type="button"></button>
-    </div>
-    <div class="sc-line sc-head"><span>关键词及产品</span><span>核对结果</span><span>自然排名</span><span>广告排名</span></div>
-    <div id="checkRows" tabindex="0" aria-label="核对明细"></div>
-    <div class="sc-pages">
-      <span id="checkCount" aria-live="polite"></span>
-      <button type="button" id="checkPrev">上一页</button>
-      <button type="button" id="checkNext">下一页</button>
-    </div>
-  </div>
-  <div class="sc-bottom"><span>核对不额外扣额度。排名下方为采集日期（北京时间）。</span>
-    <button type="button" id="checkSettings">卖家精灵设置</button>
-  </div>
-</dialog>
 <dialog id="sellerDialog" aria-labelledby="sellerHeading">
   <div class="ss-title"><h2 id="sellerHeading">卖家精灵自动同步</h2><button type="button" id="sellerClose" aria-label="关闭">×</button></div>
   <p id="sellerStatus" role="status"></p>
@@ -116,7 +86,6 @@
     <div class="ss-head"><span>产品分组</span><span>关键词挖掘</span><span>排名反查</span></div>
     <section id="sellerGroups" aria-label="选择要同步的产品"></section>
     <p>美国站。填写 ASIN 才能获取商品自然排名和广告排名。每个核心词取前 50 个词，每个 ASIN 取前 100 个流量词。排名取自近 30 天内卖家精灵采集的搜索结果，部分词可能没有排名。</p>
-    <p>自动用本次反查结果核对核心词和Listing 词库，可在顶部「收录核对」查看，不额外扣额度。</p>
     <p id="sellerCost"></p>
     <div class="ss-footer"><button id="sellerDisconnect" type="button" hidden>断开连接</button><button id="sellerSave" type="submit" disabled>连接并自动导入</button></div>
   </form>

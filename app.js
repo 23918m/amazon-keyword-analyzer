@@ -500,13 +500,6 @@ refresh();
 const sellerSync=cloud.enabled ? connectSellerSprite({
   products:()=>productGroups.map(g=>({...g,key:g.id,market:'US'})),
   seed:group=>group.terms[0][0],
-  checkData:(group,asin,day,legacy)=>{
-    const rows=loadGroup(group).library;
-    return {
-      library:rows.map(row=>row.query),
-      saved:legacy ? rows.filter(row=>row.rankDate===day && row.rankAsin===asin) : []
-    };
-  },
   syncCloud:async()=>{
     const remote=await cloud.request('state');
     for (const group of productGroups) {

@@ -70,16 +70,10 @@ Excel 解析使用 read-excel-file 5.8.8，许可证随 `vendor/` 提供。
 - 每轮最多 10 项查询，每个不同的核心词或 ASIN 调用一次相应接口。权限和用量以卖家精灵开放平台为准。未返回的字段不会按零值计算。市场数据不进入广告指标。
 - 「Listing 词库」中可排序和导出。查询失败时保留原有记录，部分成功时只合并成功的结果。新版本随云端备份保存。离线版可选「卖家精灵导出表」合并 XLSX、CSV 或 TSV 文件。
 
-### 关键词收录核对
-
-私有网站会自动用当次 ASIN 反查结果核对每组核心词和 Listing 词库。在顶部「收录核对」按产品或状态筛选，或输入完整关键词核对所有产品。切换筛选、输入关键词、查看结果都在浏览器中完成，不增加卖家精灵 API 调用。只配置核心词的产品会提示缺少排名 ASIN。
-
-只比较同一产品当次返回的词，忽略大小写、全半角和多余空白。「有自然排名」表示卖家精灵曾采集到自然位置。「仅有广告排名」和「返回词无排名」不说明自然收录情况。「本次未查到」仅表示在本次反查范围内没有匹配词。反查失败的产品不计入统计。这里无法验证亚马逊实时收录状态。
-
 ### 私有部署
 
 使用现有的所有者专享 Worker 和 R2 存储。只允许部署到能验证访问者身份并覆盖外部传入身份头的可信网关之后，配置原有的 `REPORT_OWNER_EMAIL` 和 `BUCKET`。请勿将 Worker 作为允许访客自填身份头的公网接口。
 
 在服务端设置机密变量 `SELLERSPRITE_ENCRYPTION_KEY`，值为单独生成的 32 字节随机数的 64 位十六进制表示。它用于加密保存 API 密钥与同步配置，切勿放在 Git、前端或报表内。每个站点独立配置。替换加密密钥后需要重新连接。可选的服务端 `SELLERSPRITE_SECRET_KEY` 覆盖页面输入的密钥。可选的 `SELLERSPRITE_PEER_ORIGIN` 指定同一所有者的配对私有位次网站 HTTPS 来源，用于用户发起的 ASIN 匹配。
 
-使用 Node.js 22 或更高版本运行 `node hosting/build.mjs . dist/server/index.js` 构建。执行 `node test/sellersprite.cjs`、`node test/sellersprite-worker.mjs`、`node test/seller-config.mjs`、`node test/sync.mjs` 和 `node test/seller-checks.cjs` 验证合并、API 字段、加密保存、版本冲突、跨标签页去重与分组核对。测试使用模拟接口。
+使用 Node.js 22 或更高版本运行 `node hosting/build.mjs . dist/server/index.js` 构建。执行 `node test/sellersprite.cjs`、`node test/sellersprite-worker.mjs`、`node test/seller-config.mjs` 和 `node test/sync.mjs` 验证合并、API 字段、加密保存、版本冲突与跨标签页去重。测试使用模拟接口。

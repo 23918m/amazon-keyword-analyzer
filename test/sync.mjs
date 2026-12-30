@@ -117,6 +117,21 @@ try {
   assert.deepEqual((await request(status)).last.rankings,expected);
   assert.deepEqual((await request(sync,{})).rankings,expected);
   assert.equal(calls.length,3); // one repeated seed across two products
+  const path='/internal/keyword-ranks', auth={'X-Rank-Reader':'test'.repeat(12)};
+  await request(path,undefined,auth,403); // disabled by default
+  env.RANK_FEED_SECRET=auth['X-Rank-Reader'];
+  await request(path,undefined,{},403);
+  await request(path,{},auth,405);
+  const revisionBefore=version;
+  const feed=await request(path,undefined,auth);
+  assert.equal(feed.products.length,1);
+  assert.equal(feed.products[0].asin,asin);
+  assert.deepEqual(feed.products[0].rows,expected['four-six']);
+  assert.equal(feed.products[0].kind,'reverse');
+  assert.equal(feed.products[0].seed,'power strip');
+  assert(!/orders|clicks|sales|secret|meaning|volume|revision|testtest/.test(JSON.stringify(feed)));
+  assert.equal(calls.length,3);
+  assert.equal(version,revisionBefore);
   const after=await request('/cloud/state');
   const result=await request('/cloud/data/'+after.records['four-six.library']);
   const compact=A.build(result.rows,[]).find(r=>r.query==='compact power strip');
