@@ -1,9 +1,10 @@
 // Authentication and daily deduplication are enforced by the private site.
-function connectSellerSprite({products,seed,syncCloud,notify,journal=false}) {
+function connectSellerSprite({products,seed,checkData,syncCloud,notify,journal=false}) {
   const get = id=>document.getElementById(id);
   const dialog=get('sellerDialog'), form=get('sellerForm'), key=get('sellerKey');
   const connect=get('openSeller'), save=get('sellerSave'), disconnect=get('sellerDisconnect');
   const status=get('sellerStatus'), groups=get('sellerGroups');
+  const checks=SellerChecks.attach({products,checkData});
   const seeds=['4 outlet power strip','1500 joule surge protector','4000 joule surge protector',
     '15 amp power strip','power strip with individual switches'];
   const supported=new Set(['US','JP','UK','DE','FR','IT','ES','CA','IN']);
@@ -24,6 +25,8 @@ function connectSellerSprite({products,seed,syncCloud,notify,journal=false}) {
     connect.textContent=working?'卖家精灵 · 同步中':failed?'卖家精灵 · 待检查':config?.configured?'卖家精灵 · 已连接':'卖家精灵';
     connect.title=text;
     connect.disabled=working;
+    get('openSellerChecks').disabled=working || !config;
+    if (!working && config) checks.refresh(config);
     save.disabled=working || !config;
     disconnect.disabled=working;
     disconnect.hidden=!config?.configured && !config?.damaged;
@@ -130,6 +133,7 @@ function connectSellerSprite({products,seed,syncCloud,notify,journal=false}) {
       }
       if (config.configured && config.last?.day!==day()) await sync();
       else show(config.last?.message || '连接卖家精灵，自动同步关键词和排名。',config.last?.failed);
+      if (params.get('connect')==='checks' && !get('sellerChecks').open) get('openSellerChecks').click();
     } catch(error) { fail(error); }
   }
 

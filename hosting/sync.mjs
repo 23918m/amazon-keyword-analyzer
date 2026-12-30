@@ -35,7 +35,7 @@ async function sellerStatus(env) {
   const run = await env.BUCKET.get(sellerRunPath);
   const state = run && await run.json();
   const last = state?.revision===revision && !state.running ?
-    {day:state.day,message:state.message,failed:state.failed} : null;
+    {day:state.day,message:state.message,failed:state.failed,rankings:state.rankings} : null;
   // Product matching is opt-in and restricted to the owner's other private site.
   const peer=env.SELLERSPRITE_PEER_ORIGIN;
   const peerOrigin=/^https:\/\/[a-z0-9.-]+\.chatgpt\.site$/.test(peer) ? peer : null;
@@ -91,7 +91,13 @@ async function collectSellerData(env,config,day) {
   const missed = sources.length-results.length;
   const message = [results.length+'/'+sources.length+' 项查询成功，调用 '+requests.size+' 次。',saved.summary,
     missed ? missed+' 项未完成。'+errors[0] : ''].filter(Boolean).join(' ');
-  return {changed:saved.changed,message,failed:missed>0};
+  // Keep this run's reverse lookups separate from the cumulative library. A
+  // successful empty list is different from a failed or skipped ASIN request.
+  // The configuration revision already binds each group to a single ASIN.
+  const rankings = Object.fromEntries(results.filter(({source})=>source.mode==='asin')
+    .map(({source,rows})=>[source.group,rows.filter(row=>row.query.length<=200)
+      .map(({query,organic,paid,organicTime,paidTime})=>({query,organic,paid,organicTime,paidTime}))]));
+  return {changed:saved.changed,message,failed:missed>0,rankings};
 }
 
 async function syncSeller(env) {
@@ -104,7 +110,8 @@ async function syncSeller(env) {
   const busy = {busy:true,changed:false,message:'另一页面正在同步卖家精灵…'};
   if (last?.revision===revision) {
     if (last.running && Date.now()-last.started<180000) return busy;
-    if (!last.running && last.day===day) return {day,changed:false,message:last.message,failed:last.failed};
+    if (!last.running && last.day===day)
+      return {day,changed:false,message:last.message,failed:last.failed,rankings:last.rankings};
   }
   // Conditional writes protect against two tabs or devices starting the same day's job.
   const onlyIf = previous ? {etagMatches:previous.etag} : {etagDoesNotMatch:'*'};
@@ -117,7 +124,7 @@ async function syncSeller(env) {
   } catch (error) {
     result = {changed:false,failed:true,message:error.status ? error.message : '同步未完成，原有数据已保留。请检查云端存储。'};
   }
-  const done = {revision,day,message:result.message,failed:result.failed};
+  const done = {revision,day,message:result.message,failed:result.failed,rankings:result.rankings};
   await env.BUCKET.put(sellerRunPath,JSON.stringify(done),{onlyIf:{etagMatches:lock.etag}});
   return {day,...result};
 }

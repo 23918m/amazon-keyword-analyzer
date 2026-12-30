@@ -140,3 +140,72 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
 }
 
 #sellerMatch {font-size:14px; padding:3px 0 10px;}
+
+#sellerChecks {
+  --sc-accent:var(--teal,var(--green)); color:var(--ink); padding:22px 24px 16px;
+  width:min(850px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  font-size:1rem; line-height:1.5; overflow-y:auto;
+}
+#sellerChecks h2 {font-size:20px; margin:0; line-height:1.4;}
+#sellerChecks button {background:transparent; border:0; color:var(--sc-accent); font-weight:630; padding:5px;}
+#sellerChecks button:disabled {opacity:.45;}
+#sellerChecks #checkClose {font-size:24px; line-height:1; padding:3px 7px;}
+#sellerChecks p {color:var(--muted); font-size:.9375rem; margin:7px 0;}
+#sellerChecks #checkStatus {font-weight:600; color:var(--sc-accent); overflow-wrap:anywhere;}
+#sellerChecks .sc-note {margin-bottom:14px;}
+#sellerChecks [hidden],#openSellerChecks[hidden] {display:none!important;}
+.sc-tools,.sc-stats,.sc-line {display:grid; gap:10px; align-items:center;}
+.sc-tools {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);}
+.sc-tools select,.sc-tools input {font:inherit; color:var(--ink); background-color:#fff; padding:8px 10px; min-width:0; width:100%; border:1px solid #cbd6d6; border-radius:7px;}
+.sc-tools select {
+  appearance:none; padding-right:30px;
+  background-image:linear-gradient(45deg,transparent 50%,#58736b 50%),linear-gradient(135deg,#58736b 50%,transparent 50%);
+  background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%;
+  background-size:5px 5px; background-repeat:no-repeat;
+}
+.sc-stats {grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0;}
+#sellerChecks .sc-stats button {color:var(--ink); text-align:left; border-radius:9px; padding:10px 13px; background:#f4f7f6; border:1px solid transparent;}
+.sc-stats span {font-size:.875rem;}
+.sc-stats strong {display:block; font-size:23px; line-height:1.25; font-weight:650; font-variant-numeric:tabular-nums;}
+#sellerChecks #check-organic {color:#166346;background:#e8f5ed;}
+#sellerChecks #check-paid {color:#825010;background:#fff4dd;}
+#sellerChecks .sc-stats button:hover,#sellerChecks .sc-stats button[aria-pressed=true] {border-color:currentColor;}
+#sellerChecks .sc-stats button[aria-pressed=true] {box-shadow:inset 0 0 0 1px currentColor;}
+#checkRows {max-height:clamp(160px,37dvh,440px);overflow-y:auto;overscroll-behavior:contain;}
+.sc-line {grid-template-columns:minmax(0,1fr) 116px 100px 100px; padding:11px 5px; border-bottom:1px solid var(--line);}
+.sc-head {font-size:.875rem; color:var(--muted); font-weight:600; padding-block:6px;}
+.sc-head span:not(:first-child),.sc-rank {text-align:center;}
+.sc-keyword {overflow-wrap:anywhere; font-weight:600;}
+.sc-keyword span {display:inline-block; margin-left:7px; font-weight:500; font-size:12px; color:var(--sc-accent);}
+#sellerChecks .sc-line small {font-size:.8125rem; font-weight:400; color:var(--muted); display:block; margin-top:3px;}
+.sc-rank {font-size:16px; font-weight:640; font-variant-numeric:tabular-nums;}
+.sc-state {justify-self:center; padding:3px 8px; font-size:.875rem; font-weight:570; border-radius:6px; color:#53626a; background:#f1f4f5;}
+.sc-organic {color:#166346; background:#e8f5ed;}
+.sc-paid {color:#825010; background:#fff4dd;}
+.sc-pages,.sc-bottom {display:flex; align-items:center; flex-wrap:wrap; gap:8px; color:var(--muted); font-size:.875rem; padding-top:8px;}
+.sc-pages span,.sc-bottom span {margin-right:auto;}
+.sc-bottom {border-top:1px solid var(--line); margin-top:8px;}
+.sc-empty {text-align:center; padding:24px 0;}
+@media(max-width:610px) {
+  #sellerChecks {padding:15px 12px 10px;}
+  .sc-tools {grid-template-columns:1fr; gap:7px;}
+  .sc-stats {grid-template-columns:1fr 1fr; gap:6px;}
+  #sellerChecks .sc-stats button {display:flex;align-items:center;justify-content:space-between;padding:7px;gap:2px;flex-wrap:wrap;}
+  .sc-stats strong {font-size:18px;}
+  .sc-head {display:none;}
+  .sc-line:not(.sc-head) {grid-template-columns:1fr 1fr; gap:7px;}
+  .sc-keyword {grid-column:1/-1; grid-row:1; padding-right:110px; min-height:34px;}
+  .sc-state {grid-column:1/-1; grid-row:1; justify-self:end; align-self:start;}
+  .sc-rank {text-align:left; font-size:14px;}
+  .sc-rank::before {content:'自然排名 ';color:var(--muted);font-size:.875rem;font-weight:500;}
+  .sc-rank:last-child::before {content:'广告排名 ';}
+  #sellerChecks .sc-line small {margin-top:1px;}
+  #sellerChecks .sc-rank small {display:inline; margin-left:4px; white-space:nowrap;}
+}
+
+@media(max-width:680px) {
+  .bar .brand small {display:none;}
+  .bar {height:auto; min-height:60px; gap:6px; padding-block:9px; flex-wrap:wrap;}
+  .import-actions {flex-wrap:wrap; margin-left:auto;}
+}
+@media(max-width:400px) {.import-actions button {padding-inline:6px;}}

@@ -110,7 +110,12 @@ try {
     if (url.endsWith('/traffic/keyword')) return Response.json({code:'OK',data:{marketplace:'US',asin,items:[marketData]}});
     return Response.json({code:'OK',data:{items:[{keyword:'power strip',searches:0}]}});
   };
-  assert((await request(sync,{})).changed);
+  const firstRun=await request(sync,{});
+  assert(firstRun.changed);
+  const expected={'four-six':[{query:'Compact power strip',organic:51,paid:8,organicTime:1735603200000}]};
+  assert.deepEqual(firstRun.rankings,expected);
+  assert.deepEqual((await request(status)).last.rankings,expected);
+  assert.deepEqual((await request(sync,{})).rankings,expected);
   assert.equal(calls.length,3); // one repeated seed across two products
   const after=await request('/cloud/state');
   const result=await request('/cloud/data/'+after.records['four-six.library']);
@@ -128,7 +133,9 @@ try {
   const second=await request('/cloud/data/'+after.records['1500j.library']);
   assert(!second.rows.some(r=>r.rankAsin));
   await request(configure,{key:'',sources:[],revision:settings.revision});
-  assert(!(await request(status)).configured);
+  const disconnected=await request(status);
+  assert(!disconnected.configured);
+  assert.equal(disconnected.last,null);
   await request(sync,{});
   assert.equal(calls.length,3);
   console.log('Passed SellerSprite automatic sync, ranking, backup and concurrent tab tests.');
