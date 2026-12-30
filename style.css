@@ -101,3 +101,42 @@ dialog{width:min(490px,calc(100% - 28px));border:0;padding:26px;border-radius:12
   #phraseStats button { justify-content:space-between; gap:4px; padding:7px 8px; }
   .phrase-basis { gap:5px 10px; }
 }
+
+.import-actions {display:flex; align-items:center; gap:10px;}
+.seller-button {font-size:14px; background:transparent; border-radius:7px; color:#cff3e3; border:1px solid #82b1a4; padding:7px 13px;}
+@media (max-width:580px) {.brand small {display:none;} .import-actions{gap:6px;} .import-actions button {padding-inline:9px;}}
+@media (max-width:400px) {.bar .mark {display:none;} .import-actions button {font-size:13px;}}
+#sellerDialog {
+  width:min(660px,calc(100% - 26px)); max-height:calc(100dvh - 32px); padding:24px; color:var(--ink);
+  --ss-accent:var(--teal,var(--green)); font-size:14px; line-height:1.55; overflow-y:auto;
+}
+#sellerDialog p {color:var(--muted); margin:8px 0 14px; font-size:14px;}
+#sellerDialog h2 {font-size:20px; margin:0;}
+#sellerDialog a {color:var(--ss-accent);}
+#sellerDialog label {display:flex; gap:7px; align-items:center; font-weight:600; margin:0;}
+#sellerDialog button {background:transparent; border:0; font-weight:600; color:var(--ss-accent); cursor:pointer;}
+#sellerDialog #sellerClose {font-size:23px; line-height:1.1; padding:5px 8px;}
+.ss-title,.ss-label,.ss-footer {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+#sellerDialog #sellerStatus {padding:10px 13px; border-radius:8px; color:#195745; background:#eaf5ef; margin:12px 0 18px;}
+#sellerDialog #sellerStatus.ss-error {color:#90321e; background:#fff0e8;}
+#sellerDialog input:not([type=checkbox]) {font:inherit; color:inherit; border-radius:7px; padding:8px 9px; width:100%; min-width:0; border:1px solid #cbd6d6;}
+#sellerKey {margin-top:6px;}
+#sellerDialog input[type=checkbox] {accent-color:var(--ss-accent); flex:none; width:16px; height:16px; margin:0;}
+#sellerDialog input:disabled,#sellerDialog input:read-only:not([type=checkbox]) {background:#f4f6f6; color:var(--muted);}
+.ss-head,.ss-line {display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(130px,1fr); gap:12px; align-items:center;}
+.ss-head {color:var(--muted); font-weight:650; padding:8px 0;}
+.ss-line {padding:8px 0; border-top:1px solid var(--line); overflow-wrap:anywhere;}
+#sellerDialog #sellerCost {font-weight:600;color:var(--ink);}
+.ss-footer {border-top:1px solid var(--line);padding-top:16px;}
+#sellerDialog #sellerDisconnect {color:#913927;}
+#sellerDialog #sellerSave {padding:10px 16px; background:var(--ss-accent); color:white; border-radius:8px; margin-left:auto;}
+#sellerDialog #sellerSave:disabled {opacity:.55; cursor:default;}
+@media(max-width:600px) {
+  #sellerDialog {padding:16px;}
+  .ss-head {display:none;}
+  .ss-line {grid-template-columns:minmax(0,1fr) minmax(115px,38%);gap:7px;}
+  .ss-line label {grid-column:1/-1;}
+  #sellerDialog input:not([type=checkbox]) {padding:8px 5px;}
+}
+
+#sellerMatch {font-size:14px; padding:3px 0 10px;}
